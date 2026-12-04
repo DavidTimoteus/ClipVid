@@ -192,3 +192,154 @@ ternyata salah/tidak berlaku. Semua verdict di bawah dari pengukuran, bukan teor
 - `scripts/apply-vm-tuning.sh` (BARU) — terapkan ulang tuning per VM baru + daftar yang tidak bisa (zram/sysctl).
 - `SETUP_HYPERFRAMES.md` — seksi ini (§10).
 - TIDAK diubah: komposisi, file live, `out/` final trial. TIDAK ada upload, TIDAK ada simpan Drive.
+
+---
+
+## 11. Fase 1 — stabilitas + reproducibility (4 Des 2026, audit Boss §9)
+
+Tujuan Fase 1 = output render tetap SAMA, perilaku render lebih dapat
+diulang. Bukan kecepatan. Semua angka di bawah terukur di VM ini.
+
+### Yang berubah
+
+- `hf/package.json` — `hyperframes@0.10.10` kini dependency lokal exact
+  (`devDependencies`) + `package-lock.json` (65 KB, `npm ci` reproducible).
+  Semua script memakai binary lokal (`hyperframes` di `node_modules/.bin`,
+  resolve otomatis npm script); TIDAK ADA lagi `npx --yes hyperframes`
+  di proyek ini. `render:raw` pun memakai binary lokal.
+- `hf/render.sh` — ditulis ulang (perilaku render yang terukur TIDAK berubah):
+  - `trap cleanup EXIT/INT/TERM` — `preview --stop` + run report JSON
+    selalu jalan, termasuk bila render gagal atau preflight menolak.
+  - Fail-fast Chrome: binary ada tapi `--version` gagal = exit 70.
+    Binary belum ter-cache = warning saja (browser ensure mengunduhnya).
+  - FFmpeg + FFprobe wajib ada dan bisa jalan, bila tidak = exit 70.
+  - Preflight disk: `df` WORK_DIR + direktori output; tolak bila free < 2 GB.
+  - Validasi env: QUALITY ∈ {high, draft, standard, looks, delivery}
+    (audit hanya menyebut tiga pertama; dua terakhir adalah nilai CLI
+    yang sah — lihat `render --help`), FPS ∈ {15, 24, 30, 60}
+    (15 ditambahkan untuk profil smoke; audit menyebut 24/30/60).
+    PROFILE ∈ {smoke, preview, review, final}. Nilai lain = exit 64.
+  - `--workers` / `--fps` / `--quality` di `"$@"` DITOLAK (exit 64) —
+    sebelumnya hanya komentar.
+  - Run report JSON per run di `work/runs/<run-id>/report.json`:
+    run_id, wall time, exit code, profil, QUALITY/FPS/workers, versi
+    CLI/Chrome/FFmpeg/FFprobe, RAM available awal, disk bebas, peak RSS
+    (sampel pohon proses tiap 2 dtk — aproksimasi, bukan angka cgroup),
+    nilai env PRODUCER_*, md5 aset, output md5/bytes/durasi.
+    Log render lengkap di `work/runs/<run-id>/render.log`.
+  - `chmod go-w "$HOME"` tiap render DIGANTI bersyarat (lihat eksperimen
+    di bawah): hanya bila `$HOME` sedang group-writable; no-op bila
+    sudah 750. `chmod -R go-w ~/.cache/hyperframes` (sempit,
+    cache-privat) tetap ada.
+  - Penjaga RAM tetap: exit 70 bila available < 800 MB, warning < 1500 MB.
+  - `--strict` TETAP tidak dipakai di wrapper (alasan lama: komposisi
+    Nyolong punya 18 lint error; lihat §10 butir 11).
+- Profil render (audit §5.1, disesuaikan dengan CLI nyata):
+  `smoke` = draft + FPS 15 + range 0–2 dtk; `preview` = draft + FPS 30 +
+  range perubahan; `review` = standard + FPS 30 + full; `final` = high +
+  FPS 60 + full. Profil dibedakan quality/fps/range, BUKAN resolusi —
+  CLI 0.10.10 TIDAK punya preset 720p/540p (`--resolution` hanya
+  landscape/portrait/4k/square). Komposisi tetap 1080×1920 di semua profil.
+  Penyimpangan dari tabel audit §5.1 ini disengaja dan didokumentasikan.
+- Script baru di `package.json`: `lint`, `snapshot:smoke`
+  (`snapshot --at 1,20,40.2,48` — detik kunci: awal, tengah, klimaks zoom
+  facecam f2410, outro), `benchmark:baseline`
+  (`hyperframes benchmark . --runs 1 --json` → `work/bench/`; skrip
+  tersedia, belum dijalankan — beberapa render penuh, pekerjaan berat
+  terpisah), `render:smoke|preview|review|final`.
+- TIDAK berubah: `index.html`, `words.js`, angka timing/marker, komposisi.
+
+### Eksperimen `chmod go-w "$HOME"` (Fase 1)
+
+- Hipotesis audit (§3.7.1): chmod tiap render adalah side effect terlalu luas.
+- Uji tanpa chmod: slice 5 dtk draft dengan `render.sh` baru (versi tanpa
+  chmod `$HOME`) LOLOS penuh — beginframe capture, 300 frame, exit 0,
+  report JSON tertulis (run 20261204-012843-141908). TIDAK ADA
+  "Browser not available". TAPI: `/home/hatch` saat itu 750 (bukan
+  group-writable; chmod dari render lama masih bertahan) — jadi uji ini
+  hanya membuktikan keadaan 750, bukan keadaan 2770.
+- Keadaan 2770 sempat muncul lagi sesudah VM reboot 4 Des ~01:55 WIB,
+  tapi sebelum sempat diuji, render proyek lain (Tawuran, wrapper lama
+  yang masih punya chmod tiap render) mengembalikannya ke 750.
+- Keputusan: chmod DIPERTAHANKAN dalam bentuk BERSYARAT (hanya bila
+  `$HOME` sedang group-writable; tes logika `find -perm -g=w`
+  terverifikasi: mendeteksi 2770, kosong di 750). Alasan: bukti 3 Des
+  (§10 butir 13) — render 14:57 GAGAL "Browser not available" di 2770
+  dan lolos lagi sesudah chmod — adalah pengukuran nyata dari proyek
+  ini sendiri; menghapus permanen berdasarkan uji 750 saja tidak
+  beralasan. Bentuk bersyarat menjawab keberatan audit (tidak ada side
+  effect bila sudah 750) tanpa kehilangan self-healing.
+
+### Verifikasi before/after (irisan 0–5 dtk, 300 frame, QUALITY=draft)
+
+| | Sebelum (render.sh lama, npx) | Sesudah (render.sh Fase 1, binary lokal) |
+|---|---|---|
+| `npm run check` | 0 errors, 164 warnings (craft `line_unread`) + 6 layout + 1 lint; 96 dtk | 0 errors, 164 warnings + 6 layout + 1 lint — IDENTIK di semua seksi; 90 dtk |
+| Slice 5 dtk wall (luar) | 91,4 dtk | 91 dtk (script) / 94 dtk (report; re-run sesudah perbaikan JSON — run pertama 86,7 dtk; dalam noise antar-run + npx startup hilang — BUKAN klaim percepatan) |
+| Slice 5 dtk wall (CLI) | 75,5 dtk (capture 58,1 dtk beginframe, encode 8,8 dtk) | 75,0 dtk (run pertama) / ~78 dtk (re-run: capture 61,7 dtk, encode 10,6 dtk — mesin lebih sibuk saat itu) — sama |
+| Output md5 | 84e4b4c15b9e1f86f58dcf144fc16b3e (4,1 MB, 5,000 dtk) | 79d1f1eb4a8bc637657eaf8057d1829d (run pertama) / 5a89e879fd57b5c98f29acd80c522ff1 (re-run; 4.271.290 B, 5,000 dtk) — md5 file BERBEDA tiap run, itu normal: dua render x264 konten identik berbeda byte-nya (noise kuantisasi); yang dibandingkan adalah frame |
+| Frame sampel (10 frame, fps=2) | md5 + mean luma tercatat di `work/bench/fase1_baseline_frames.md5` | Run pertama: 3/10 PNG md5 identik, mean luma selisih MAKS 0,02. Re-run: 3/10 identik, selisih MAKS 0,03 (skala 0–255) — **setara piksel, noise kuantisasi x264**. Output visual SAMA. |
+
+Kesimpulan: Fase 1 TIDAK mengubah output visual dan TIDAK mempercepat
+render (bukan tujuannya). Yang berubah: reproducibility (binary lokal +
+lockfile), ketahanan wrapper (trap, fail-fast, preflight, validasi), dan
+keterlacakan (run report JSON per run). Sesuai target Fase 1.
+
+### Uji profil smoke (FPS 15)
+
+- `PROFILE=smoke` terverifikasi end-to-end 4 Des 02:23–02:37 WIB
+  (dijalankan `HF_WAIT=1` karena render Tawuran memegang lock; wall
+  833 dtk sebagian besar antre lock, render sendiri 90,7 dtk):
+  `work/bench/fase1_smoke.mp4`, md5 4aace62021f1d0ce99859d94a03173e7,
+  1.317.927 B, 1080×1920, **15 fps, durasi 2,000 dtk** (ffprobe),
+  beginframe capture 31,0 dtk, encode 3,6 dtk. Report:
+  `work/runs/20261204-022353-53577/report.json` (exit 0, peak RSS
+  aproksimasi 1069 MB, RAM awal 1231 MB).
+- Jadi CLI 0.10.10 MENERIMA FPS 15 (di luar daftar 24/25/30/50/60/120/240
+  di `--help`, tapi dalam range 1–240) — profil smoke sah dipakai.
+- Catatan: extract 40,1 dtk di run ini (biasanya 0,6–0,8 dtk) — frames-cache
+  dingin pasca-reboot + kontensi; bukan efek Fase 1.
+- Profil `preview`/`review` belum dijalankan end-to-end (hanya `smoke`
+  + slice 5 dtk draft yang terverifikasi); pemetaan env-nya ditinjau
+  dari kode, bukan dari render.
+
+### Temuan `npm run check` proyek ini
+
+- 0 errors di semua seksi (lint, runtime, layout, motion, contrast, craft,
+  audio). Warnings: 164 `line_unread` (craft — baris caption tampil terlalu
+  singkat untuk dibaca; bawaan dialog cepat Bugatti, bukan cacat komposisi),
+  6 layout, 1 lint.
+- Karena 0 lint error, proyek INI lolos `--strict` (fail on lint errors).
+  Kandidat `--strict` di masa depan — TIDAK diaktifkan dulu: wrapper ini
+  dipakai bersama proyek klip lain (Nyolong: 18 lint error), dan mengaktifkan
+  `--strict` di wrapper akan memblokir render mereka. Bila wrapper dipisah
+  per proyek, aktifkan `--strict` untuk proyek ini.
+- `--strict-all` (fail on warnings) TIDAK akan lolos: 171 warnings.
+
+### Bug yang ditemukan + diperbaiki selama Fase 1
+
+- `report.json` sempat invalid JSON (extra `}`): `${ASSETS_JSON:-{}}`
+  di heredoc — bash menutup ekspansi di `}` pertama, `}` kedua menjadi
+  teks literal. Perbaikan: default `{}` dipindah ke inisialisasi
+  `ASSETS_JSON="{}"` sebelum trap; heredoc memakai `$ASSETS_JSON`
+  langsung. Terverifikasi valid di jalur preflight-gagal (exit 64) dan
+  jalur render sukses (exit 0).
+
+### Yang dilewati / tidak diuji di Fase 1
+
+- `benchmark:baseline` belum dijalankan (beberapa render penuh — berat;
+  jalankan di jendela sepi terpisah).
+- Peak RSS hanya aproksimasi sampel pohon proses (interval 2 dtk);
+  `/usr/bin/time` tidak ada di VM ini. Bukan angka cgroup.
+- Disk preflight dan RAM guard tidak diuji dengan kondisi gagal buatan
+  (tidak ada cara aman mengisi disk / menguras RAM di VM produksi) —
+  logika kodenya ditinjau, bukan diuji live. Guard RAM < 800 MB sendiri
+  sudah terbukti di setup lama (bukan bagian Fase 1).
+- Validasi penolakan teruji live (5 kasus, semua exit 64 + report
+  tertulis): QUALITY salah, FPS salah, PROFILE salah, `--workers`,
+  `--quality` di argumen.
+- Catatan reboot: VM restart 4 Des ~01:55 WIB di tengah Fase 1 —
+  `/tmp` terhapus (draft di sana hilang; pelajaran: draft kerja di
+  `~/workspace`, bukan `/tmp`), render Tawuran yang sedang jalan ikut
+  tewas, dan `/home/hatch` kembali 2770 (lihat eksperimen chmod di atas).
+  File proyek di disk persisten selamat semua.
