@@ -1,0 +1,10 @@
+# Assets + outputs that stay local (see README.md)
+*.webm
+*.mp4
+*.ttf
+*.png
+out/
+work/
+.hyperframes/
+node_modules/
+frames-cache/
