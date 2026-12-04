@@ -2,13 +2,26 @@
   "name": "hf",
   "private": true,
   "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
-    "dev": "npx --yes hyperframes@0.10.10 preview",
-    "check": "npx --yes hyperframes@0.10.10 check",
+    "dev": "hyperframes preview",
+    "lint": "hyperframes lint",
+    "check": "hyperframes check",
+    "snapshot:smoke": "hyperframes snapshot --at 1,20,40.2,48 --output ../work/snapshots/smoke",
+    "benchmark:baseline": "hyperframes benchmark . --runs 1 --json > ../work/bench/benchmark-baseline.json",
     "render": "./render.sh",
+    "render:smoke": "PROFILE=smoke ./render.sh",
+    "render:preview": "PROFILE=preview ./render.sh",
+    "render:review": "PROFILE=review ./render.sh",
+    "render:final": "PROFILE=final ./render.sh",
     "render:draft": "QUALITY=draft ./render.sh",
     "render:slice": "QUALITY=draft ./render.sh --start 0 --end 5",
-    "render:raw": "npx --yes hyperframes@0.10.10 render",
-    "publish": "npx --yes hyperframes@0.10.10 publish"
+    "render:raw": "hyperframes render",
+    "publish": "hyperframes publish"
+  },
+  "devDependencies": {
+    "hyperframes": "0.10.10"
   }
 }
