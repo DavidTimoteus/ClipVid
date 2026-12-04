@@ -1,0 +1,273 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <script src="gsap.min.js"></script>
+    <script src="words.js"></script>
+    <style>
+      @font-face {
+        font-family: 'Kanit';
+        src: url(Kanit-Black.ttf) format('truetype');
+        font-weight: 900;
+        font-style: normal;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        margin: 0;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #000;
+      }
+      #root {
+        position: relative;
+        width: 1080px;
+        height: 1920px;
+        overflow: hidden;
+        background: #000;
+      }
+      #subs {
+        position: absolute;
+        top: 745px;
+        left: 0;
+        width: 1080px;
+        text-align: center;
+        font-family: 'Kanit', 'Arial Black', sans-serif;
+        font-weight: 900;
+        font-style: italic;
+        font-size: 72px;
+        line-height: 1.15;
+        padding-left: 40px;
+        padding-right: 40px;
+      }
+      .sub-chunk { display: block; width: 100%; }
+      /* .w HARUS position:relative — lapis settled (.gs, absolute) menumpuk
+         tepat di atas kata ini; tanpanya .gs jatuh ke pojok #subs. */
+      .w { display: inline-block; position: relative; transform-origin: 50% 100%; }
+    </style>
+  </head>
+  <body>
+    <div
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="49.2667"
+      data-width="1080"
+      data-height="1920"
+    >
+      <!-- Gameplay bawah (zona 1080x1380 di top 540). Wrapper NON-timed (aturan skill:
+           video tidak boleh di dalam div timed); video membawa timing sendiri. -->
+      <div
+        id="gameplay-wrap"
+        style="position:absolute; top:540px; left:0; width:1080px; height:1380px; overflow:hidden; background:#000; filter:saturate(1.05) contrast(1.03);"
+      >
+        <video
+          id="gameplay"
+          class="clip"
+          data-start="0"
+          data-duration="45.2667"
+          data-media-start="161.733333"
+          data-has-audio="true"
+          data-volume="1"
+          data-fade-in="0.05"
+          data-fade-out="0.0833"
+          src="master.webm"
+          playsinline
+          style="position:absolute; width:2453px; height:1380px; left:-767px; top:0;"
+        ></video>
+        <div
+          id="vignette"
+          style="position:absolute; top:0; left:0; width:1080px; height:1380px; background:radial-gradient(ellipse 78% 72% at 50% 46%, transparent 55%, rgba(0,0,0,0.30) 100%);"
+        ></div>
+      </div>
+
+      <!-- Facecam atas (zona 1080x540). Muted — audio hanya dari gameplay. -->
+      <div
+        id="facecam-wrap"
+        style="position:absolute; top:0; left:0; width:1080px; height:540px; overflow:hidden; background:#000;"
+      >
+        <video
+          id="facecam"
+          class="clip"
+          data-start="0"
+          data-duration="45.2667"
+          data-media-start="161.733333"
+          src="master.webm"
+          muted
+          playsinline
+          style="position:absolute; width:3456px; height:1944px; left:-2368px; top:-934px;"
+        ></video>
+      </div>
+
+      <!-- Film grain tipis (statis — deviasi dari Remotion yang geser per frame). -->
+      <div
+        id="grain"
+        style="position:absolute; top:0; left:0; width:1080px; height:1920px; background-image:url(grain.png); background-repeat:repeat; opacity:0.05;"
+      ></div>
+
+      <!-- Watermark personal @kacaunk, frame 48-2715. -->
+      <img
+        id="wm-personal"
+        class="clip"
+        data-start="0.8"
+        data-duration="44.4667"
+        src="watermark_kacaunk.png"
+        style="position:absolute; top:0; left:0; width:1080px; height:1920px;"
+      />
+
+      <!-- Subtitle: chunk div di-generate JS dari words.js (chunking = getChunk Remotion). -->
+      <div id="subs"></div>
+
+      <!-- Banner campaign, seam Y540-728, frame 48-2715. -->
+      <img
+        id="banner"
+        class="clip"
+        data-start="0.8"
+        data-duration="44.4667"
+        src="watermark_resmi.png"
+        style="position:absolute; top:540px; left:0; width:1080px; height:188px;"
+      />
+
+      <!-- Outro resmi 4 dtk, frame 2716-2955, audio outro utuh. -->
+      <video
+        id="outro"
+        class="clip"
+        data-start="45.2667"
+        data-duration="4"
+        data-has-audio="true"
+        src="outro_1080p60.mp4"
+        playsinline
+        style="position:absolute; top:0; left:0; width:1080px; height:1920px; object-fit:cover;"
+      ></video>
+    </div>
+
+    <script>
+      // ---- Subtitle DOM + GSAP timeline (sinkron, deterministik) ----
+      // Cerminan Remotion Bugatti12.tsx: chunking, HERO, gloss 3-lapis,
+      // pop kata, crossfade aktif->settled 5.4f setelah clipEnd.
+      const D = window.BUGATTI;
+      const FPS = 60;
+      const f2s = (f) => (f / FPS).toFixed(4);
+
+      function strokeShadow(px) {
+        const d = Math.round(px * 0.7071);
+        return (
+          px + 'px 0 0 #000, -' + px + 'px 0 0 #000, 0 ' + px + 'px 0 #000, 0 -' + px + 'px 0 #000, ' +
+          d + 'px ' + d + 'px 0 #000, -' + d + 'px ' + d + 'px 0 #000, ' +
+          d + 'px -' + d + 'px 0 #000, -' + d + 'px -' + d + 'px 0 #000'
+        );
+      }
+
+      function glossHTML(text, kind) {
+        const hero = kind === 'hero';
+        const strokePx = hero ? 7 : 6;
+        const depth = hero ? 6 : 5;
+        const dx = +(depth * 0.55).toFixed(2);
+        const dy = depth;
+        const grad =
+          kind === 'active'
+            ? '#FFF8BE 0%, #FFE100 50%, #FF8E00 100%'
+            : hero
+              ? '#FFFFFF 0%, #FFE500 50%, #FF6200 100%'
+              : '#FFFFFF 0%, #F2F6FC 50%, #DAE2F0 100%';
+        const bloom =
+          kind === 'active'
+            ? [
+                { c: '#FFC300', b: 18, o: 0.6 },
+                { c: '#FFEB50', b: 6, o: 0.78 },
+              ]
+            : hero
+              ? [
+                  { c: '#FFAF00', b: 18, o: 0.6 },
+                  { c: '#FFF06E', b: 6, o: 0.78 },
+                ]
+              : [{ c: '#000000', b: 9, o: 0.62, dx: 5, dy: 8 }];
+        let s = '<span style="position:relative; display:inline-block; white-space:nowrap;">';
+        bloom.forEach((b) => {
+          s +=
+            '<span aria-hidden="true" data-layout-ignore style="position:absolute; left:0; top:0; color:' + b.c +
+            '; opacity:' + b.o + '; filter:blur(' + b.b + 'px); white-space:nowrap;' +
+            (b.dx ? ' transform:translate(' + b.dx + 'px, ' + b.dy + 'px);' : '') +
+            '">' + text + '</span>';
+        });
+        s +=
+          '<span aria-hidden="true" data-layout-ignore style="position:absolute; left:0; top:0; color:#0A0A0E; text-shadow:' +
+          strokeShadow(strokePx) + '; transform:translate(' + dx + 'px, ' + dy +
+          'px); white-space:nowrap;">' + text + '</span>';
+        s +=
+          '<span aria-hidden="true" data-layout-ignore style="position:absolute; left:0; top:0; color:#000000; text-shadow:' +
+          strokeShadow(strokePx) + '; white-space:nowrap;">' + text + '</span>';
+        s +=
+          '<span style="position:relative; background-image:linear-gradient(180deg, rgba(255,255,255,0.24) 0%, rgba(255,255,255,0) 28%), linear-gradient(180deg, ' +
+          grad + '); -webkit-background-clip:text; background-clip:text; color:transparent; white-space:nowrap;">' +
+          text + '</span>';
+        s += '</span>';
+        return s;
+      }
+
+      // Bangun chunk div + kata (lapis aktif-emas + settled-putih bertumpuk).
+      const subsEl = document.getElementById('subs');
+      let html = '';
+      let gi = 0;
+      D.CHUNKS.forEach((ch) => {
+        html +=
+          '<div class="sub-chunk clip" data-start="' + f2s(ch.start) +
+          '" data-duration="' + f2s(ch.end - ch.start) + '">';
+        ch.words.forEach((w) => {
+          html +=
+            '<span class="w" id="w' + gi + '" data-layout-allow-overlap data-layout-allow-occlusion style="font-size:' + (w.hero ? 80 : 72) +
+            'px; margin-right:30px;">' +
+            '<span class="ga" id="w' + gi + 'a" data-layout-allow-overlap data-layout-allow-occlusion style="position:relative; display:inline-block; opacity:0;">' +
+            glossHTML(w.display, w.hero ? 'hero' : 'active') +
+            '</span>' +
+            '<span class="gs" id="w' + gi + 's" data-layout-allow-overlap data-layout-allow-occlusion style="position:absolute; left:0; top:0; display:inline-block; opacity:1;">' +
+            glossHTML(w.text, 'settled') +
+            '</span>' +
+            '</span>';
+          gi++;
+        });
+        html += '</div>';
+      });
+      subsEl.innerHTML = html;
+
+      // ---- Root timeline (paused; runtime yang seek) ----
+      const tl = gsap.timeline({ paused: true });
+
+      // Push-in gameplay 1.04 -> 1.08 (puncak clip 23) -> 1.04 (clip 60).
+      tl.set('#gameplay-wrap', { scale: 1.04, transformOrigin: '540px 690px' }, 0);
+      tl.to('#gameplay-wrap', { scale: 1.08, duration: 23 / 60, ease: 'power1.inOut' }, 0);
+      tl.to('#gameplay-wrap', { scale: 1.04, duration: 37 / 60, ease: 'power1.inOut' }, 23 / 60);
+
+      // Zoom facecam 1.12x klimaks: ramp-in 12f (2410-2422), hold, ramp-out 12f (2481-2493).
+      tl.set('#facecam-wrap', { scale: 1, transformOrigin: '780px 270px' }, 0);
+      tl.to('#facecam-wrap', { scale: 1.12, duration: 12 / 60, ease: 'power1.inOut' }, 2410 / 60);
+      tl.to('#facecam-wrap', { scale: 1, duration: 12 / 60, ease: 'power1.inOut' }, 2481 / 60);
+
+      // Per kata: pop saat clipStart, aktif-emas; crossfade ke settled-putih 5.4f setelah clipEnd.
+      gi = 0;
+      D.CHUNKS.forEach((ch) => {
+        ch.words.forEach((w) => {
+          const start = w.start / FPS;
+          const end = w.end / FPS;
+          const rot = gi % 2 === 0 ? -3.8 : 3.8;
+          tl.set('#w' + gi, { scale: 0.75, y: 10, rotation: rot }, start);
+          tl.to('#w' + gi, { scale: 1, y: 0, rotation: 0, duration: 0.3, ease: 'elastic.out(1.2, 0.45)' }, start);
+          tl.set('#w' + gi + 'a', { opacity: 1 }, start);
+          tl.set('#w' + gi + 's', { opacity: 0 }, start);
+          tl.to('#w' + gi + 'a', { opacity: 0, duration: 0.09 }, end);
+          tl.to('#w' + gi + 's', { opacity: 1, duration: 0.09 }, end);
+          // Setelah settle: lapis aktif keluar dari layout, settled jadi in-flow
+          // (cerminan Remotion: kata settled pakai lebar teks normal, bukan UPPERCASE).
+          tl.set('#w' + gi + 'a', { display: 'none' }, end + 0.09);
+          tl.set('#w' + gi + 's', { position: 'relative' }, end + 0.09);
+          gi++;
+        });
+      });
+
+      window.__timelines = window.__timelines || {};
+      window.__timelines['main'] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>
