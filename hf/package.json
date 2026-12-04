@@ -1,0 +1,14 @@
+{
+  "name": "hf",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "npx --yes hyperframes@0.10.10 preview",
+    "check": "npx --yes hyperframes@0.10.10 check",
+    "render": "./render.sh",
+    "render:draft": "QUALITY=draft ./render.sh",
+    "render:slice": "QUALITY=draft ./render.sh --start 0 --end 5",
+    "render:raw": "npx --yes hyperframes@0.10.10 render",
+    "publish": "npx --yes hyperframes@0.10.10 publish"
+  }
+}
