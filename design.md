@@ -2,9 +2,11 @@
 
 - **Status:** FINAL untuk Fase 0–5c — ditulis 4 Des 2026, diperbarui
   5 Des 2026 dari LAPORAN_FASE0–5 + LAPORAN_FASE5A/B/C/E.
-  **Satu hal MASIH MENUNGGU dan tetap TBD: GO ClipVid sebagai engine utama**
-  — verdict Boss atas preview v2 belum ada.
-  Bagian bertanda **FINAL (Fase 0–5c)** sudah terukur; **TBD** belum diputuskan.
+  **⭐ GO CLIPVID SEBAGAI ENGINE UTAMA — DIPUTUSKAN Boss 5 Des 23:09 WIB
+  ("Udah pas, GO ClipVid", atas preview v2 Nenek).** Caption Reveal +
+  gaya v5 disetujui apa adanya; mode Highlight TIDAK dipilih.
+  Bagian bertanda **FINAL (Fase 0–5c)** sudah terukur; **TBD** yang tersisa
+  belum diputuskan.
 - **Dokumen pendamping:** `PRD.md` (persyaratan), `RENCANA.md` (roadmap + gerbang).
 - **Basis yang diverifikasi:** fframes v1.4.2 (`skills/fframes-video` +
   `references/api.md`, `audio.md`, `captions.md` di `~/workspace/fframes-analysis/`),
@@ -128,8 +130,9 @@ kecil (VTT, font, SFX).
   stroke 6–7px + depth 5–6, pop kata + crossfade 5,4f; 4 field spec opsional
   baru (`hero_words`, `hero_size`, `italic_skew_deg`, `word_gap`) — spec lama
   render tidak berubah; `cargo test --release` 12/12. Pilot v2 re-render +
-  gates 11/11; SBS f251/f450 dilihat. **Mode Reveal vs Highlight untuk pilot
-  masih keputusan Boss (v5 = Highlight, pilot = Reveal).**
+  gates 11/11; SBS f251/f450 dilihat. **Mode Reveal vs Highlight TERJAWAB
+  5 Des 23:09 WIB: tetap Reveal** (v5 = Highlight, pilot = Reveal;
+  Highlight TIDAK dipilih — verdict Boss "Udah pas, GO ClipVid").
 - **Aturan:** hanya suara Windah; metadata per kata untuk efek (mis. underline
   kata hero); `highlight_with` untuk gambar kata kustom.
 - **Jam:** `CaptionClock::Global` untuk transkrip satu video di dalam scenes, atau
@@ -381,7 +384,8 @@ audit 22/22, zero Python; uji buta Boss "Setara, GO 5c" (5 Des 21:06 WIB).
    HyperFrames) + verdict Boss atas deviasi caption tegak 72px dan dissolve
    pre-roll. — **Warna FINAL (Fase 5e): Bt709, GO Boss 11:22 WIB.
    Caption gaya v5 SUDAH di-port (italic 12°, hero 80px, gradasi emas);
-   verdict Boss atas preview v2 MASIH MENUNGGU — penahan GO engine utama.
+   verdict Boss atas preview v2 DIPUTUSKAN 5 Des 23:09 WIB: "Udah pas,
+   GO ClipVid" (Reveal + gaya v5 disetujui).
    Dissolve pre-roll tetap deviasi desain vs v5.**
 8. VFX sprite per-hit (Tawuran v2d) — belum diimplementasikan di Rust.
 9. Port Rust-native gerbang audit (`cargo test`) — opsi Fase 3; suite
@@ -397,8 +401,11 @@ audit 22/22, zero Python; uji buta Boss "Setara, GO 5c" (5 Des 21:06 WIB).
     **FINAL (Fase 5): hilang 8× selama 5–5 Des; .deb libx264-163
     persisten di `~/workspace/tools/`; runbook `ensure-libx264.sh`
     diperbarui ke .163.**
-12. **GO ClipVid sebagai engine utama — MASIH DITAHAN** (verdict preview v2
-    Boss belum ada). Semua fase teknis GO.
+12. **⭐ GO ClipVid sebagai engine utama — DIPUTUSKAN Boss 5 Des 23:09 WIB
+    ("Udah pas, GO ClipVid", atas preview v2 Nenek). ClipVid RESMI jadi
+    engine utama Motion Klip; Remotion/HyperFrames jadi jalur lama (legacy).
+    Semua fase teknis GO (0–5c + 5e); uji buta thumbnail Boss "Setara"
+    (5 Des 21:06 WIB).**
 13. Thumbnail native 16:9 belum diuji; multi-wajah / tanpa wajah belum
     ditangani (fail-fast); `ort` 1.16.3 yanked — vendor dipertahankan,
     nasib jangka panjangnya terbuka.
