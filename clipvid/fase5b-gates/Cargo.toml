@@ -1,0 +1,44 @@
+[package]
+name = "clipvid-gates-5b"
+version = "0.1.0"
+edition = "2024"
+
+# ClipVid Fase 5b — salinan fase5a-wrapper + gerbang gates native (src/gates/).
+# Nama paket DIBEDAKAN dari "clipvid-wrapper-5a" supaya tidak tabrakan
+# fingerprint di CARGO_TARGET_DIR bersama (fase0-trial/target).
+# Lib tetap "clipvid", bin tetap "clip" — perilaku render tidak berubah.
+# Default `clip gates` TANPA --gates-native = perilaku 5a (semua Python).
+
+# ClipVid Fase 3 — template klip generik: satu klip = satu file clip.json
+# (data) + builder Rust generik, di atas fframes v1.4.2. Local only — tidak
+# di-push ke GitHub as-is (sinkronisasi repo menunggu perintah Boss).
+# Build dengan CARGO_TARGET_DIR=<fase0-trial>/target supaya build ffmpeg 9.0
+# dari Fase 0 (51 menit cold) dipakai ulang, bukan dibangun ulang.
+
+[lib]
+name = "clipvid"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clip"
+path = "src/bin/clip.rs"
+
+[dependencies]
+fframes = { path = "/home/hatch/workspace/fframes-analysis/fframes", features = ["cli", "captions", "compile-time-svgtree", "h264", "libav-agree-gpl", "build-portable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Fase 5b — decode PNG + tulis JPEG contact sheet G9. Sama persis dengan
+# yang sudah dipakai fframes (0.25.10, default-features=false, png+jpeg):
+# tidak menambah crate baru ke dependency tree, tidak menambah waktu build.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+
+[profile.release]
+# Same posture as the fframes example templates: fast release rebuilds.
+opt-level = 3
+# LTO DILARANG (Fase 5e, 5 Des 2026): lto="fat" + codegen-units=1
+# menginvalidasi fingerprint build script ffmpeg-sys-fframes -> re-run ->
+# tarball prebuilt gagal chown (VM blokir chown) -> fallback compile-from-
+# source -> configure gagal. JANGAN aktifkan sebelum nasm terpasang + tar
+# chown teratasi permanen. (Catatan: salinan fase5e/Cargo.toml masih memuat
+# baris lto/codegen-units yang hidup walau komentarnya bilang "dibatalkan" —
+# itu ketidaksesuaian yang ditemukan saat promosi; template ini yang benar.)
