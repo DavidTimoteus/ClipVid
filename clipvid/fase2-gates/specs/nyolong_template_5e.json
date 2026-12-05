@@ -1,0 +1,374 @@
+{
+ "_meta": {
+  "clip": "Nyolong — rebuild dari TEMPLATE Fase 3 pasca-promosi 5e (L1 Bt709 + L2 48kHz, tanpa LTO)",
+  "correction_fase3": "Faaah starts 644/669/694/719/744 -> 641/666/691/716/741 (frame SFX sebenarnya = sticker pop -3f, sesuai nyolong_clip.rs + LAPORAN_FASE1 §2; gates spec lama memakai frame sticker)",
+  "note": "Semua angka di sini berasal dari pengukuran Fase 1 / file asli (words.js, template SFX/BGM) — bukan tebakan. Ambang PASS dikalibrasi dari audit manual Fase 1.",
+  "source_of_truth": "LAPORAN_FASE1.md §2/§5 + work/gate_audio_f1.py + work/gate_audio_f1b.py + work/gate_video_f1.py",
+  "template_render_time_s": 280.1,
+  "promosi_5e": "Render 252,2 dtk (FFRAMES_NUM_THREADS=2); binary template 29.244.232 B md5 0e09aa95…"
+ },
+ "base_dir": "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2",
+ "bgm": [
+  {
+   "band": [
+    200,
+    4000
+   ],
+   "dur": 480,
+   "name": "Scheming Weasel 0-8s",
+   "start": 0,
+   "template": "work/v5/scheming_8s.wav"
+  },
+  {
+   "band": [
+    200,
+    4000
+   ],
+   "dur": 294,
+   "name": "Covert Affair 8-12.9s",
+   "start": 480,
+   "template": "work/v5/covert_480_774.wav"
+  }
+ ],
+ "decomp": {
+  "dialog_windows_frames": [
+   [
+    60,
+    120
+   ],
+   [
+    200,
+    400
+   ]
+  ]
+ },
+ "dissolve": {
+  "boundaries": [
+   452,
+   532
+  ],
+  "half_window": 30,
+  "min_full_luma": 8,
+  "min_game_luma": 12,
+  "step": 2
+ },
+ "dominance": [
+  {
+   "boundary": 452,
+   "first_word": "guys,",
+   "tol": 2
+  },
+  {
+   "boundary": 532,
+   "first_word": "Nice.",
+   "tol": 3
+  }
+ ],
+ "dominance_corr0_min": 0.9,
+ "dominance_corr_windows_frames": [
+  [
+   0,
+   120
+  ],
+  [
+   336,
+   452
+  ]
+ ],
+ "ducking": {
+  "gap_frames": [
+   150,
+   300
+  ],
+  "gap_seconds": [
+   2.18,
+   5.6
+  ],
+  "min_dynamic_ratio": 1.15,
+  "scheming_template": "work/v5/scheming_8s.wav",
+  "voice_frames": [
+   0,
+   120
+  ]
+ },
+ "eye_check": {
+  "frames": [
+   200,
+   437,
+   460,
+   470,
+   500,
+   517,
+   527,
+   568,
+   600,
+   650,
+   750,
+   800
+  ],
+  "min_full_luma_outro": 5,
+  "min_full_luma_pre_outro": 8,
+  "min_game_luma": 8
+ },
+ "fps": 60,
+ "loudnorm": {
+  "max_tp": -1.0,
+  "target_lufs": -14.0,
+  "tol": 0.5
+ },
+ "outro": {
+  "frames": [
+   700,
+   770,
+   800,
+   900,
+   1000
+  ],
+  "min_blue_frac": 0.3
+ },
+ "outro_start": 774,
+ "probes": {
+  "arbiter_max_r": 0.5,
+  "crop_final": [
+   1300,
+   1700,
+   300,
+   780
+  ],
+  "crop_src": [
+   595,
+   908,
+   585,
+   960
+  ],
+  "max_diff": 12,
+  "points": [
+   200,
+   500,
+   700
+  ],
+  "resize": [
+   480,
+   400
+  ]
+ },
+ "references": {
+  "v5_final": "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/out/alhamdulillah_nyolong_g2_hf_v5_bgm.mp4",
+  "v5_raw_dialog": "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/out/alhamdulillah_nyolong_g2_hf_v5.mp4",
+  "vod": "/home/hatch/workspace/motion-klip/vod-gameplay-02/vod-gameplay-02.mp4"
+ },
+ "render": "/home/hatch/workspace/motion-klip/super-engine-rust/fase3-skill/template/out/nyolong_promosi5e.mp4",
+ "render_md5": "851b56605d0ff5a38176d7db51eeabad",
+ "segments": [
+  [
+   0,
+   452,
+   949.92
+  ],
+  [
+   452,
+   532,
+   1004.76
+  ],
+  [
+   532,
+   774,
+   1179.3
+  ]
+ ],
+ "sfx": [
+  {
+   "band": [
+    2000,
+    8000
+   ],
+   "dur": 102,
+   "kind": "wav",
+   "name": "ka-ching",
+   "start": 450,
+   "template": "hf/sfx_kaching.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 40,
+   "kind": "env",
+   "name": "scratch",
+   "start": 565,
+   "template": "hf/sfx_scratch.wav"
+  },
+  {
+   "band": [
+    30,
+    120
+   ],
+   "dur": 30,
+   "kind": "wav",
+   "name": "sub-bass",
+   "start": 566,
+   "template": "hf/sub_bass_impact.wav"
+  },
+  {
+   "band": [
+    250,
+    900
+   ],
+   "dur": 87,
+   "kind": "wav",
+   "name": "WOMP WOMP",
+   "start": 643,
+   "template": "hf/sfx_wompwomp.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 48,
+   "kind": "wav",
+   "name": "AKH",
+   "start": 674,
+   "template": "work/v5/akh_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 27,
+   "kind": "wav",
+   "name": "BRUH",
+   "start": 747,
+   "template": "work/v5/bruh_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 21,
+   "kind": "wav",
+   "name": "Faaah #1",
+   "start": 641,
+   "template": "work/v5/faaah_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 21,
+   "kind": "wav",
+   "name": "Faaah #2",
+   "start": 666,
+   "template": "work/v5/faaah_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 21,
+   "kind": "wav",
+   "name": "Faaah #3",
+   "start": 691,
+   "template": "work/v5/faaah_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 21,
+   "kind": "wav",
+   "name": "Faaah #4",
+   "start": 716,
+   "template": "work/v5/faaah_trim.wav"
+  },
+  {
+   "band": [
+    300,
+    3000
+   ],
+   "dur": 21,
+   "kind": "wav",
+   "name": "Faaah #5",
+   "start": 741,
+   "template": "work/v5/faaah_trim.wav"
+  }
+ ],
+ "sfx_decomp_min_peak_baseline": 1.25,
+ "src_frame_cache": {
+  "dir": "/home/hatch/workspace/motion-klip/super-engine-rust/fase1-prototype/work/gate_video",
+  "pattern": "src_{:02d}.png"
+ },
+ "total_frames": 1014,
+ "vfx": {
+  "badge": {
+   "box": [
+    1030,
+    1100,
+    770,
+    1071
+   ],
+   "frame": 460,
+   "min_frac": 0.02
+  },
+  "cash_pop": {
+   "box": [
+    820,
+    900,
+    400,
+    680
+   ],
+   "frame": 470,
+   "min_frac": 0.02
+  },
+  "flash": {
+   "center": [
+    540,
+    806
+   ],
+   "f0": 566,
+   "f1": 570,
+   "min_lift": 2.0,
+   "radius": 200
+  },
+  "sticker_min_red": 0.05,
+  "stickers": [
+   [
+    70,
+    1060,
+    644
+   ],
+   [
+    640,
+    1080,
+    669
+   ],
+   [
+    110,
+    1330,
+    694
+   ],
+   [
+    600,
+    1380,
+    719
+   ],
+   [
+    330,
+    1620,
+    744
+   ]
+  ]
+ },
+ "word_audit": {
+  "min_count": 15,
+  "tol_frames": 3,
+  "total": 31
+ },
+ "words_file": "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/hf/words.js"
+}
