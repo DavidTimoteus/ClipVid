@@ -9,6 +9,62 @@ This repo is the system as it runs on the build machine, published so it can
 be audited. It is a snapshot of the working project, not a general-purpose
 starter: file names and paths assume the Motion Klip workflow.
 
+## ClipVid — the main engine (GO 5 Des 2026)
+
+ClipVid is the Rust engine (built on fframes) that renders Motion Klip Shorts
+end-to-end: footage + facecam PiP + word captions + BGM/SFX + ducking +
+−14 LUFS, in one pass — **2,5–3,3× faster than HyperFrames on real clips**
+(measured: Nyolong 254 s vs 695 s; 10 s window 103 s vs 342 s). Boss verdict
+5 Des 2026 23:09 WIB: "Udah pas, GO ClipVid". Remotion/HyperFrames stay as
+legacy fallback (kept, not deleted).
+
+Code lives under `clipvid/` (mirrors the local work tree):
+
+| Folder | What it is |
+|---|---|
+| `clipvid/fase0-trial/` | Fase 0 trial: captions example + Tawuran clip window, head-to-head vs HyperFrames (`LAPORAN_FASE0.md`) |
+| `clipvid/fase1-prototype/` | Fase 1: Nyolong v5 rebuilt end-to-end in Rust, 10/10 gates |
+| `clipvid/fase2-gates/` | Fase 2: the 11 audit gates as a Python suite (reference implementation) |
+| `clipvid/fase3-skill/` | Fase 3: the ClipVid skill + generic `template/` crate (spec-driven `clip.json`) |
+| `clipvid/fase4-pilot/` | Fase 4: first new clip built from the template (Nenek-Nenek Horor) + caption fix to v5 style |
+| `clipvid/fase5a-wrapper/` | Fase 5a: one `clip` binary wrapping render + gates + thumbnail |
+| `clipvid/fase5b-gates/` | Fase 5b: all 11 gates ported to native Rust |
+| `clipvid/fase5c-thumbnail/` | Fase 5c: thumbnail pipeline in native Rust (cutout → upscale → GFPGAN → compositing) |
+| `clipvid/fase5e/` | Fase 5e: Bt709 colour + 48 kHz audio format fixes, build hygiene |
+| `clipvid/fase5-re-analysis/` | RE analysis of the Fase 5 plan (findings A–E) |
+| `clipvid/scripts/` | `ensure-libx264.sh` — restore the libx264 runtime link |
+
+Docs at repo root: `PRD.md`, `design.md`, `RENCANA-FASE5-FULL-RUST.md`,
+`STUDI-RUST.md` (deep Rust study), `PERBANDINGAN-SISTEM.md`
+(ClipVid vs HyperFrames vs Remotion, with measured numbers).
+
+### Build (per crate)
+
+Prerequisites: Rust toolchain (rustup, `~/.cargo/bin` on PATH), ffmpeg 9.0
+statically built (see `fase5e` notes), nasm/yasm/clang for the ffmpeg build,
+and `libx264.so.163` (run `clipvid/scripts/ensure-libx264.sh` if the link is
+missing after a VM reset).
+
+```bash
+cd clipvid/fase5b-gates   # or fase5c-thumbnail, fase5a-wrapper, ...
+cargo build --release
+cargo test --release
+./target/release/clip --help
+```
+
+### Models (NOT in this repo — bring your own)
+
+ONNX / `.pth` model binaries are excluded (size + licensing). Export them
+from the official weights with the scripts in
+`clipvid/fase5c-thumbnail/scripts/`: `export_realesrgan_onnx.py`,
+`export_gfpgan_onnx.py`, `export_retinaface_onnx.py`,
+`export_parsenet_onnx.py` — see `clipvid/fase5c-thumbnail/EXPORT.md` and
+`LAPORAN_FASE5C_TAHAP2.md` / `LAPORAN_FASE5C_TAHAP4.md` for the exact sources
++ SHA-256s. The `ort` 1.16.3 crate is vendored
+(`clipvid/fase5c-thumbnail/vendor/`) because it was yanked from crates.io.
+GFPGAN weights (`.pth`) live under `fase5c-thumbnail/gfpgan/weights/` locally
+and are also excluded.
+
 ## What is inside
 
 - `hf/` — the HyperFrames project (composition + wrapper):
