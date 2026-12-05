@@ -1,0 +1,177 @@
+{
+ "_meta": {
+  "clip": "Nenek-Nenek Horor v2 5e (L1 Bt709 + L2 48kHz) — rebuild caption-fix v2 + patch fase5e/src/lib.rs",
+  "note": "Semua angka dari pengukuran Fase 4: VTT vodQSPPyA1736U.id.vtt + onset burst-RMS + spektrum dun_dun + frame render. v5_final: null — tidak ada render HyperFrames untuk klip baru; gerbang yang memakai v5 (G1 template_r_v5, G4 xcorr, G7 penengah) dilewati/dinonaktifkan oleh kode (lihat LAPORAN_FASE4). v5_raw_dialog = audio sumber VOD [1982.5,2002.8] + 4 dtk hening (dialog-only, ekuivalen metodologis dengan raw HF Nyolong; alignment terverifikasi lag 0.0 ms, r=0.933). G6b: boundaries [] — klip 1 segmen tanpa dissolve (PASS trivial by design; jaring pengaman frame hitam = G6 blackdetect + G9 probe luma). G4 dominance: [] — tidak ada boundary segmen; sinkron dialog dibuktikan corr0 (F1-vs-RAW). G8: hanya sticker (tidak ada cash_pop/badge/flash di klip ini). G2: loop ducking dinamis diturunkan dari spec bgm[0] (0-20.3 dtk = 40 jendela), bukan hardcode 16 (lihat LAPORAN_FASE4).",
+  "source_of_truth": "LAPORAN_FASE4.md + pilot/work/ (nenek_words.js, nenek_raw_dialog.wav, probe_nenek/) + pilot/clip.json"
+ },
+ "base_dir": "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot",
+ "bgm": [
+  {
+   "band": [
+    30,
+    200
+   ],
+   "dur": 1218,
+   "name": "bgm_detective 0-20.3s",
+   "start": 0,
+   "template": "media/bgm_detective.wav"
+  }
+ ],
+ "decomp": {
+  "dialog_windows_frames": [
+   [
+    0,
+    120
+   ],
+   [
+    400,
+    600
+   ]
+  ]
+ },
+ "dissolve": {
+  "boundaries": [],
+  "half_window": 30,
+  "min_full_luma": 8,
+  "min_game_luma": 12,
+  "step": 2
+ },
+ "dominance": [],
+ "dominance_corr0_min": 0.9,
+ "dominance_corr_windows_frames": [
+  [
+   0,
+   120
+  ],
+  [
+   400,
+   600
+  ]
+ ],
+ "ducking": {
+  "gap_frames": [
+   712,
+   940
+  ],
+  "gap_seconds": [
+   11.867,
+   15.667
+  ],
+  "min_dynamic_ratio": 1.15,
+  "scheming_template": "media/bgm_detective.wav",
+  "voice_frames": [
+   0,
+   120
+  ]
+ },
+ "eye_check": {
+  "frames": [
+   30,
+   251,
+   260,
+   437,
+   500,
+   600,
+   700,
+   950,
+   1000,
+   1150,
+   1210,
+   1300
+  ],
+  "min_full_luma_outro": 5,
+  "min_full_luma_pre_outro": 8,
+  "min_game_luma": 8
+ },
+ "fps": 60,
+ "loudnorm": {
+  "max_tp": -1.0,
+  "target_lufs": -14.0,
+  "tol": 0.5
+ },
+ "outro": {
+  "frames": [
+   1150,
+   1210,
+   1260,
+   1350,
+   1440
+  ],
+  "min_blue_frac": 0.3
+ },
+ "outro_start": 1218,
+ "probes": {
+  "arbiter_max_r": 0.5,
+  "crop_final": [
+   1179,
+   1562,
+   81,
+   592
+  ],
+  "crop_src": [
+   500,
+   800,
+   600,
+   1000
+  ],
+  "max_diff": 12,
+  "points": [
+   251,
+   700,
+   1150
+  ],
+  "resize": [
+   511,
+   383
+  ]
+ },
+ "references": {
+  "v5_final": null,
+  "v5_raw_dialog": "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/nenek_raw_dialog.wav",
+  "vod": "/home/hatch/workspace/motion-klip/vod-gameplay-02/vod-gameplay-02.mp4"
+ },
+ "render": "/home/hatch/workspace/motion-klip/super-engine-rust/fase5e/out/nenek_horor_v2_5e.mp4",
+ "segments": [
+  [
+   0,
+   1218,
+   1982.5
+  ]
+ ],
+ "sfx": [
+  {
+   "band": [
+    30,
+    1000
+   ],
+   "dur": 78,
+   "kind": "wav",
+   "name": "dun_dun",
+   "start": 243,
+   "template": "media/dun_dun.wav"
+  }
+ ],
+ "sfx_decomp_min_peak_baseline": 1.25,
+ "src_frame_cache": {
+  "dir": "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/gate_video",
+  "pattern": "src_{:02d}.png"
+ },
+ "total_frames": 1458,
+ "vfx": {
+  "sticker_min_red": 0.05,
+  "stickers": [
+   [
+    700,
+    1500,
+    251
+   ]
+  ]
+ },
+ "word_audit": {
+  "min_count": 23,
+  "tol_frames": 3,
+  "total": 48
+ },
+ "words_file": "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/nenek_words.js",
+ "render_md5": "e9df84bf66e8c0dda8d82a39f9b2377f"
+}
