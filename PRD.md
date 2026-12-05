@@ -4,10 +4,11 @@
   LAPORAN_FASE0 + LAPORAN_FASE1 + LAPORAN_FASE2 + LAPORAN_FASE3 +
   LAPORAN_FASE4 + LAPORAN_FASE5A + LAPORAN_FASE5B +
   LAPORAN_FASE5C_TAHAP1–5 + LAPORAN_FASE5E + LAPORAN_PROMOSI_5E.
-  **Satu hal MASIH MENUNGGU dan tetap TBD: GO ClipVid sebagai engine utama**
-  — verdict Boss atas preview v2 (caption-fix, dikirim 4 Des 22:55) belum ada.
+  **⭐ GO CLIPVID SEBAGAI ENGINE UTAMA — DIPUTUSKAN Boss 5 Des 23:09 WIB
+  ("Udah pas, GO ClipVid", atas preview v2 Nenek).** Caption Reveal +
+  gaya v5 disetujui apa adanya; mode Highlight TIDAK dipilih.
   Bagian bertanda **FINAL (Fase 0–5c)** sudah terukur dan tidak boleh
-  diubah tanpa pengukuran baru; bagian **TBD** belum diputuskan.
+  diubah tanpa pengukuran baru; bagian **TBD** yang tersisa belum diputuskan.
 - **Pemilik:** Boss (keputusan akhir) — dikerjakan Sye (+ Moni bila relevan).
 - **Repo:** `DavidTimoteus/ClipVid` (di-rename dari
   `DavidTimoteus/hyperframes-motion-klip`, 4 Des 2026).
@@ -64,7 +65,7 @@ RENCANA sampai file final.
   hanya menerima file tunggal yang sudah ada.
 - **Editor GUI** — bukan prioritas; preview = `strip` + `frame` + (bila ada GPU)
   jendela preview native.
-- **Menggantikan Remotion/HyperFrames seketika** — **FINAL (Fase 4 + caption-fix): pilot Nenek-Horor GO (gates 11/11, ~2,8×), caption gaya v5 sudah di-port ke template (italic 12°, hero 80px, gradasi emas) + preview v2 dikirim 4 Des 22:55 — migrasi menunggu verdict Boss atas preview v2 (belum ada).** Sampai Boss GO, Remotion/HyperFrames tetap jalan.
+- **Menggantikan Remotion/HyperFrames seketika** — **FINAL (Fase 4 + caption-fix): pilot Nenek-Horor GO (gates 11/11, ~2,8×), caption gaya v5 sudah di-port ke template (italic 12°, hero 80px, gradasi emas) + preview v2 dikirim 4 Des 22:55 — verdict Boss DIPUTUSKAN 5 Des 23:09 WIB: "Udah pas, GO ClipVid".** ⭐ ClipVid RESMI jadi engine utama; Remotion/HyperFrames jadi jalur lama (legacy).
 
 ## 5. Pengguna
 
@@ -251,8 +252,10 @@ referensi bila perlu); frame 780 tidak dicek di G10 (fade-in outro).
 4. **Agen baru** bisa build klip dari template + skill tanpa bimbingan (Fase 3).
 5. **Verdict Boss** atas pilot: "tidak delay" + VFX dinilai bagus (telinga/mata
    Boss = otoritas, gerbang tidak meng-override). **Status 5 Des 2026:
-   preview v2 (caption gaya v5) dikirim 4 Des 22:55 — verdict MASIH MENUNGGU.
-   Uji buta thumbnail 5c: Boss "Setara, GO 5c" (5 Des 21:06 WIB) — 5c GO PENUH.**
+   preview v2 (caption gaya v5) dikirim 4 Des 22:55 — verdict DIPUTUSKAN
+   5 Des 23:09 WIB: "Udah pas, GO ClipVid" (Reveal + gaya v5 disetujui).
+   Uji buta thumbnail 5c: Boss "Setara, GO 5c" (5 Des 21:06 WIB) — 5c GO PENUH.
+   ⭐ ClipVid RESMI jadi engine utama Motion Klip.**
 
 ## 9. Milestone (gerbang go/no-go tiap fase)
 
@@ -262,7 +265,7 @@ referensi bila perlu); frame 780 tidak dicek di G10 (fade-in outro).
 | 1 — Prototipe | Rebuild satu klip pendek yang sudah valid, end-to-end di Rust | 10/10 gerbang + render lebih cepat — **SELESAI, GO (10/10, 2,73×)** |
 | 2 — Gerbang audit | Port gerbang ke crate verifikasi | Gerbang Rust menangkap cacat yang sama dengan gerbang sekarang — **SELESAI, GO (suite 1 perintah, 10/10 + regresi G6b)** |
 | 3 — Skill + template | Skill ClipVid + template crate + contoh Nyolong | Agen baru bisa build klip dari template tanpa bimbingan — **SELESAI, GO (bersyarat — LAPORAN_FASE3.md)** |
-| 4 — Pilot | Satu klip baru penuh dengan ClipVid | Verdict Boss: valid → lanjut; tidak → berhenti — **SELESAI, GO (pilot Nenek-Horor: render 358,9 dtk, gates 11/11, −14,0 LUFS, ~2,8×; LAPORAN_FASE4.md; verdict preview v2 Boss MASIH MENUNGGU)** |
+| 4 — Pilot | Satu klip baru penuh dengan ClipVid | Verdict Boss: valid → lanjut; tidak → berhenti — **SELESAI, GO (pilot Nenek-Horor: render 358,9 dtk, gates 11/11, −14,0 LUFS, ~2,8×; LAPORAN_FASE4.md; verdict preview v2 Boss DIPUTUSKAN 5 Des 23:09 WIB: "Udah pas, GO ClipVid" — ClipVid RESMI engine utama)** |
 | 5a — Wrapper | Satu binary `clip`: `clip gates` + `clip thumbnail` (subprocess Python) | Output md5-identik vs Python langsung — **SELESAI, GO (binary md5 `e79ddafc…`, gates 4/4 PASS, thumbnail Kartu v4 byte-identik, `cargo test` 20/20; LAPORAN_FASE5A.md)** |
 | 5b — Gates native | Port 11 gerbang ke Rust native | Verdict identik + toleransi §3.1 RENCANA — **SELESAI, GO PENUH (11/11 native, parity 463 identik + 1 toleransi / 102/102 bit-identik, `cargo test` 42/42; LAPORAN_FASE5B.md)** |
 | 5c — Thumbnail native | Cutout + Real-ESRGAN + GFPGAN + compositing native, terintegrasi | SSIM ≥ 0,98 + PSNR ≥ 35 dB + audit 22/22 + uji buta Boss setara — **SELESAI, GO PENUH (Tahap 1–5 GO; rebuild Kartu v4 9:16 PSNR 55,51 dB / 3:4 54,16 dB, SSIM 0,999+, audit 22/22, zero Python; uji buta Boss "Setara, GO 5c" 5 Des 21:06 WIB; LAPORAN_FASE5C_TAHAP1–5.md)** |
@@ -450,17 +453,20 @@ LAPORAN_FASE5C_TAHAP1–5.md) — GO PENUH, uji buta Boss "Setara" 5 Des 21:06 W
   **gaya caption v5 SUDAH di-port ke template** (italic 12°, hero 80px
   UPPERCASE, gradasi emas + gloss 3 lapis, stroke 6–7px; `render_captions_v5()`;
   pilot v2 re-render + gates 11/11; SBS f251/f450 dilihat) + preview v2
-  dikirim 4 Des 22:55 — **verdict Boss MASIH MENUNGGU (ini penahan GO
-  ClipVid sebagai engine utama).** Dissolve pre-roll tetap deviasi desain
-  vs v5 (belum dinilai Boss secara terpisah).
+  dikirim 4 Des 22:55 — **verdict Boss DIPUTUSKAN 5 Des 23:09 WIB:
+  "Udah pas, GO ClipVid" (caption Reveal + gaya v5 disetujui apa adanya).**
+  Dissolve pre-roll tetap deviasi desain vs v5 (belum dinilai Boss secara terpisah).
 - VFX sprite per-hit (flash + ring + speed lines per pukulan, seperti
   Tawuran v2d) — belum diimplementasikan di Rust (Nyolong tidak punya hit;
   pilot Nenek sengaja dipilih yang tidak butuh itu).
-- **GO ClipVid sebagai engine utama — MASIH DITAHAN.** Semua fase teknis
-  (0–5c + 5e) GO; yang kurang hanya verdict Boss atas preview v2.
+- **⭐ GO ClipVid sebagai engine utama — DIPUTUSKAN Boss 5 Des 23:09 WIB
+  ("Udah pas, GO ClipVid"). ClipVid RESMI jadi engine utama Motion Klip
+  untuk klip baru ke depan; Remotion/HyperFrames jadi jalur lama (legacy)
+  — tetap tercatat di dokumen ini, tidak dihapus.** Semua fase teknis
+  (0–5c + 5e) GO; uji buta thumbnail Boss "Setara" (5 Des 21:06 WIB).
 - Mode caption Reveal vs Highlight untuk pilot (v5 = Highlight, pilot =
-  Reveal) — keputusan Boss setelah melihat preview v2 (ganti = 1 field
-  spec + re-render).
+  Reveal) — **TERJAWAB 5 Des 23:09 WIB: tetap Reveal** (ganti ke Highlight
+  TIDAK dipilih; ganti = 1 field spec + re-render, bila suatu saat diminta).
 - Thumbnail native 16:9 belum diuji (v4 16:9 Kartu tidak ada); multi-wajah /
   tanpa wajah belum ditangani (fail-fast `n_faces_detected != 1`).
 - Nasib `ort` 1.16.3 yang di-yank bila vendor bermasalah; provenance ONNX
