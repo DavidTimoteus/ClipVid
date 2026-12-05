@@ -349,7 +349,7 @@ karena tiap fase dijalankan agen paralel + otonom semalaman.**
 - **4 generalisasi gerbang** (bukan pelemahan — ambang PASS tidak dilonggarkan;
   Nyolong re-verifikasi 11/11 ringkasan IDENTIK 3×): G2 `n_win` dari spec;
   G2 pita ducking dari spec; `v5_final` opsional (null); G8 hanya VFX yang
-  dideklarasikan. Disampaikan ke Moni 5 Des 21:0x WIB (bersama hasil 5c).
+  dideklarasikan. Disampaikan ke Moni 5 Des 21:11 WIB (bersama hasil 5c).
 - Pelajaran proses: ukur SEMUA lebar cue di awal (inspect hanya lapor 1
   kegagalan pertama); jangan copy master gain antar klip (kalibrasi via
   `audio analyze`); `dur` SFX = floor(dtk × 60); frame SFX ≠ frame bunyi
