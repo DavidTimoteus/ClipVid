@@ -1,7 +1,10 @@
 # design.md — ClipVid: Arsitektur Super Engine Rust
 
-- **Status:** DRAFT — ditulis 4 Des 2026, finalisasi setelah Fase 0.
-  Bagian bertanda **TBD (Fase 0)** belum diputuskan.
+- **Status:** FINAL untuk Fase 0–5c — ditulis 4 Des 2026, diperbarui
+  5 Des 2026 dari LAPORAN_FASE0–5 + LAPORAN_FASE5A/B/C/E.
+  **Satu hal MASIH MENUNGGU dan tetap TBD: GO ClipVid sebagai engine utama**
+  — verdict Boss atas preview v2 belum ada.
+  Bagian bertanda **FINAL (Fase 0–5c)** sudah terukur; **TBD** belum diputuskan.
 - **Dokumen pendamping:** `PRD.md` (persyaratan), `RENCANA.md` (roadmap + gerbang).
 - **Basis yang diverifikasi:** fframes v1.4.2 (`skills/fframes-video` +
   `references/api.md`, `audio.md`, `captions.md` di `~/workspace/fframes-analysis/`),
@@ -57,6 +60,21 @@ ClipVid/                          # rename dari hyperframes-motion-klip
 ├── PRD.md  design.md  RENCANA.md # dokumen ini (hidup di repo, bukan cuma lokal)
 ├── Cargo.toml                    # workspace
 ├── Cargo.lock
+├── fase0-trial/                  # trial fframes (SELESAI, GO 3,32x)
+├── fase1-prototype/              # rebuild Nyolong v5 (SELESAI, GO 10/10, 2,73x)
+├── fase2-gates/                  # suite audit otomatis, 1 perintah (SELESAI Fase 2)
+├── fase3-skill/                  # SKILL.md + template crate + contoh Nyolong (SELESAI Fase 3, GO bersyarat)
+├── fase4-pilot/                  # pilot Nenek-Horor (SELESAI, GO 11/11, ~2,8x)
+├── fase5a-wrapper/               # binary `clip`: clip gates + clip thumbnail (SELESAI, GO)
+├── fase5b-gates/                 # 11 gerbang native Rust (SELESAI, GO PENUH)
+├── fase5c-thumbnail/             # thumbnail native: cutout + upscale + GFPGAN + compositing (SELESAI, GO PENUH)
+├── fase5e/                       # Bt709 + 48 kHz + higiene build (SELESAI, GO Boss 11:22)
+│   ├── run_gates.py / run_gates.sh
+│   ├── gates/                    # G1-G10 + G6b (Python + ffmpeg)
+│   ├── specs/                    # spec JSON per klip (nyolong_f1.json, ...)
+│   └── fixtures/                 # fixture negatif (lubang-hitam sintetis)
+├── scripts/
+│   └── ensure-libx264.sh         # runbook: pulihkan symlink libx264
 ├── crates/
 │   ├── clipvid/                  # Video impl + komponen klip (Facecam, Captions, HitVfx)
 │   ├── clipvid-spec/             # definisi spec + validasi + parser (Rust/JSON)
@@ -68,7 +86,7 @@ ClipVid/                          # rename dari hyperframes-motion-klip
 │   └── clipvid-video/            # SKILL.md + references/ (aturan Motion Klip)
 ├── clips/
 │   └── <nama-klip>/              # satu folder per klip: spec + media + out/ + VERIFIKASI.md
-│       ├── clip.toml (atau .json)  # TBD Fase 0: format spec
+│       ├── clip.json  # FINAL (Fase 3): format spec render
 │       ├── media/                   # VOD 1 file, VTT, SFX, BGM, font (bukan di git bila besar)
 │       ├── src/                     # bila klip butuh komponen khusus
 │       └── out/
@@ -104,6 +122,14 @@ kecil (VTT, font, SFX).
   cue-nya (aturan parser fframes — gagal di load, bukan di render).
 - **Render:** `Captions` fframes (mode Highlight default; Karaoke/Reveal/Word
   bila diminta). Satu `Captions` per treatment, dibangun sekali di constructor.
+- **FINAL (caption-fix, 4 Des 2026): gaya v5 di-port ke template**
+  (`render_captions_v5()`): italic **12°** (diukur dari render v5),
+  kata hero 80px UPPERCASE, gradasi emas + gloss 3 lapis di kata aktif/hero,
+  stroke 6–7px + depth 5–6, pop kata + crossfade 5,4f; 4 field spec opsional
+  baru (`hero_words`, `hero_size`, `italic_skew_deg`, `word_gap`) — spec lama
+  render tidak berubah; `cargo test --release` 12/12. Pilot v2 re-render +
+  gates 11/11; SBS f251/f450 dilihat. **Mode Reveal vs Highlight untuk pilot
+  masih keputusan Boss (v5 = Highlight, pilot = Reveal).**
 - **Aturan:** hanya suara Windah; metadata per kata untuk efek (mis. underline
   kata hero); `highlight_with` untuk gambar kata kustom.
 - **Jam:** `CaptionClock::Global` untuk transkrip satu video di dalam scenes, atau
@@ -126,15 +152,30 @@ kecil (VTT, font, SFX).
 
 - Voice VOD menempel pada scene-nya (`.offset()` ke file audio) supaya pindah
   bersama scene bila durasi berubah.
+- **FINAL (Fase 1): ducking fframes RANGE-based, bukan level-based.**
+  Satu voice track per segmen = ducking konstan (flat 1,01×). Pola yang
+  benar: **voice per-chunk VTT** (satu `AudioTrack` per chunk, dari words.js;
+  chunk yang melewati batas segmen dipecah di batas itu) + **gap-filler**
+  (audio VOD untuk tiap gap antar-chunk di dalam voice window, TANPA flag
+  `.voice()` — supaya tidak mengaktifkan lagi ducking). Fade: 5 ms di splice
+  dalam, 0,05 dtk masuk / 0,0833 dtk keluar di chunk luar.
 - BGM 3 bagian (hook/setup/tarung) + crossfade; `duck_under_voice()` saat dialog.
 - SFX: `AudioTrack::new("punch.mp3", Second(t)..Eof)` dengan `t` dari
   `frame_impact` dikurangi 1–2 frame (onset lebih awal — pelajaran Tawuran v2c).
   Waktu SFX dan waktu animasi berasal dari **konstanta yang sama** (aturan
   `audio.md`: "Derive SFX times from the same constants that drive the animation").
-- Per-track: gain, fade (`EqualPower`), EQ, kompresor, `normalize_lufs`,
-  `pan`, `rate`, `width` — sesuai kebutuhan, tanpa pass ffmpeg terpisah.
+- Per-track: gain, fade (`EqualPower`), EQ, kompresor, `pan`, `rate`, `width`
+  — sesuai kebutuhan, tanpa pass ffmpeg terpisah.
+- **FINAL (Fase 1): `normalize_lufs` per-track DILARANG di mix multi-track**
+  (merusak balance). Yang benar: ukur LUFS terintegrasi via `audio analyze`
+  + trim `master_gain_db` (non-linear karena limiter −1 dBFS — iterasi 2–3×)
+  + verifikasi ebur128 independen (ffmpeg).
 - Master: limiter −1 dBFS; target −14 LUFS / TP < −1 dBTP (cek via
   `audio analyze`).
+- **FINAL (Fase 0/1, DIREVISI Fase 5e): output audio fframes = 44,1 kHz di
+  Fase 0/1 (mix rate internal; sumber 48 kHz di-resample); Fase 5e mengubah
+  ke 48 kHz (`sample_rate = 48000`) + Bt709 — GO Boss 5 Des 11:22,
+  dipromosikan ke template (ffprobe bt709 + 48000 Hz, gates 11/11).**
 
 ### 3.5 `Cards` / `Badges` / `Outro`
 
@@ -143,14 +184,30 @@ kecil (VTT, font, SFX).
 - Outro 4 dtk = file outro yang dimainkan sebagai clip di akhir (bukan
   di-render ulang).
 
-### 3.6 `ClipSpec` (format spec) — **TBD Fase 0**
+### 3.6 `ClipSpec` (format spec) — **FINAL (Fase 3, 4 Des 2026)**
+
+**Diputuskan: (b) JSON tervalidasi (`clip.json`)** — di-parse ke Rust struct
+bertipe (`ClipSpec`, serde) + validasi di load (`deny_unknown_fields`,
+aturan validasi di `fase3-skill/references/spec-format.md`). Rust struct
+murni HANYA untuk komponen kustom yang tidak bisa dinyatakan sebagai data.
+
+Bukti: seluruh prototype Nyolong (784 baris, Fase 1) berhasil dinyatakan
+sebagai data + builder generik (`fase3-skill/template/` — lib `clipvid`,
+bin `clip`); contoh `examples/nyolong/clip.json` selaras 11/11 dengan
+gates spec Fase 2; smoke render 420f pixel-identik dengan render Fase 1
+(mean|diff| 0,00–2,38, ambang G7 < 12).
 
 Dua kandidat, diputuskan setelah trial:
 
 - **(a) Rust struct murni** — type-safe penuh, validasi di compile time; tapi
-  tiap klip butuh edit Rust (walau hanya data).
+  tiap klip butuh edit Rust (walau hanya data). **Terbukti bekerja untuk satu
+  klip** (`nyolong_clip.rs`, Fase 1).
 - **(b) JSON/TOML tervalidasi** — RENCANA → spec oleh generator; validasi di load
   (ala `CaptionTrack::parse`); agen tidak perlu sentuh Rust untuk klip biasa.
+  **DIPILIH di Fase 3.** Gates spec JSON Fase 2 (`fase2-gates/specs/*.json`)
+  adalah format data AUDIT — format ini BUKAN format spec render, jangan
+  dicampur; keduanya dijaga selaras oleh
+  `fase3-skill/template/tools/check_spec_consistency.py`.
 
 Kecenderungan awal: **(b)**, karena agen klip seharusnya menulis data, bukan kode
 (pelajaran dari skill fframes: "timed caption text and per-word enum metadata can
@@ -193,7 +250,29 @@ SFX hit ────┘         + limiter -1 dBFS
 
 ## 6. Strategi verifikasi (port gerbang)
 
-`clipvid-verify` memakai `Previewer` fframes + tool CLI:
+`clipvid-verify` memakai `Previewer` fframes + tool CLI. **FINAL (Fase 2):
+gerbang sudah di-port sebagai suite Python + ffmpeg (`fase2-gates/`,
+satu perintah `run_gates.py --spec specs/<klip>.json`) dan lolos 10/10
+atas render Fase 1 + regresi G6b. Port Rust-native (`cargo test`) adalah
+opsi Fase 3.**
+**FINAL (Fase 5b, 5 Des 2026): semua 11 gerbang native Rust**
+(`fase5b-gates/`, diorkestrasi `clip gates` dari wrapper 5a) — fallback
+Python 0; parity Nyolong 463 identik + 1 toleransi, Nenek 102/102
+BIT-IDENTIK; waktu −33%/−38%; `cargo test` 42/42. Decode audio / ebur128 /
+loudnorm / blackdetect tetap ffmpeg CLI subprocess (keputusan sadar).
+**FINAL (Fase 4): 4 generalisasi gerbang** — G2 `n_win` + pita ducking dari
+spec (bukan hardcode); `v5_final` opsional (null); G8 hanya VFX yang
+dideklarasikan. Tidak ada ambang PASS yang dilonggarkan; Nyolong
+re-verifikasi 11/11 ringkasan IDENTIK 3×.
+**FINAL (Fase 5c, 5 Des 2026): pipeline thumbnail native Rust**
+(`fase5c-thumbnail/`, diorkestrasi `clip thumbnail` dari wrapper 5a) —
+cutout `u2net_human_seg` (IoU 1,000000) → Real-ESRGAN x2plus ONNX
+(PSNR Rust-vs-torch 92,23 dB) → GFPGAN 3-model ONNX (PSNR 71,93–73,83 dB
+di wajah aligned 512) → compositing (bit-identik vs builder Python,
+SSIM 1,0) → rebuild Kartu v4 end-to-end PSNR 55,51/54,16 dB, SSIM 0,999+,
+audit 22/22, zero Python; uji buta Boss "Setara, GO 5c" (5 Des 21:06 WIB).
+`thumbnail.json` = spec generik thumbnail (field dari kode, bukan `FACE_T`).
+`ort` 1.16.3 di-vendor (di-yank dari crates.io, SHA-256 `889dca4c…`).
 
 | Gerbang | Cara port |
 |---|---|
@@ -203,12 +282,29 @@ SFX hit ────┘         + limiter -1 dBFS
 | A/V offset | ukur offset akhir dari render (burn-frame-numbers + xcorr — tetap metodenya) |
 | Word audit | bandingkan caption track vs VTT sumber per kata (nearest-match ±1 dtk untuk klip non-kronologis) |
 | CUT COUNT | hitung batas clip/scene dari spec vs render |
+| **Regresi lubang-hitam (G6b, BARU Fase 2)** | **probe luma tiap frame di jendela dissolve [B−30, B+30]; FAIL bila ada frame (hampir) hitam. Fixture negatif: render final + frame 472–502 dihitamkan (sintetis, mereproduksi signature render #3).** |
 | Frame identity | diff PNG frame non-VFX vs render bersih (bukan md5 — pelajaran noise kuantisasi x264) |
 | VFX presence | diff zona burst di frame impact |
-| Eye-check | `frame --crop` di frame kunci + `strip` (kontak + tepi) |
+| Eye-check | `frame --crop` di frame kunci + `strip` (kontak + tepi) — **Fase 2: probe angka + contact sheet otomatis; verdict akhir tetap mata manusia** |
 | Outro residue | cek frame setelah outro selesai |
 
 `inspect --pops` fframes dipakai apa adanya (elemen pop in/out antar frame diam).
+
+**Pelajaran implementasi Fase 1 yang mengikat (jangan diulang kesalahannya):**
+- `render_scenes` TIDAK crossfade — dissolve harus diimplementasikan tiap
+  scene dengan animasi opacity sendiri (fade-in 0,5 dtk awal, fade-out
+  0,5 dtk akhir, linear). **Durasi fade berjangkar di panjang scene
+  SEBENARNYA** (nominal + 30f bila `Overlap::Previous(0.5)`), bukan durasi
+  nominal — kalau tidak, lubang hitam (Fase 1 §6.3).
+- `feColorMatrix` di tiny-skia default `linearRGB` — WAJIB
+  `color-interpolation-filters="sRGB"` di semua filter grade atau darks hancur.
+- `%` radial-gradient ellipse = LEBAR/TINGGI PENUH, bukan setengah.
+- Semua koordinat image = koordinat kanvas ABSOLUT (tidak ada wrapper-local
+  kecuali ada grup translate).
+- Ekstraksi frame `select` dari VOD 3,1 GB SANGAT lambat (~15–20 menit
+  untuk 3 frame) — ekstrak sekali, pakai ulang (skip bila file ada).
+- Master limiter −1 dBFS memangkas ~1,9 dB di gain 0 — kalibrasi master
+  gain tidak 1:1 dengan perubahan LUFS.
 
 ## 7. Keputusan desain + alternatif yang ditolak
 
@@ -234,16 +330,75 @@ SFX hit ────┘         + limiter -1 dBFS
 - Benchmark `vs-hyperframes` dengan workload KLIP beneran (footage + audio +
   caption + VFX), metodologi sama dengan `vs-remotion` (warm-up, timing
   termasuk encode + mux, hasil mentah disimpan) — bukan stress test lingkaran.
+- **FINAL (Fase 2) — runbook link libx264:** bila build gagal
+  `rust-lld: error: unable to find library -lx264`, jalankan
+  `scripts/ensure-libx264.sh` (idempotent; memulihkan symlink
+  `libx264.so -> libx264.so.164` di tiap `dist/lib` ffmpeg-sys + cadangan
+  `~/.local/lib/libx264.so`). Akar: tidak ada dev symlink (hanya runtime
+  berversi); symlink lama di `dist/lib` hilang bila `cargo clean`.
+  **DILARANG** memperbaiki lewat `.cargo/config.toml` rustflags `-L` —
+  perubahan rustflags menginvalidasi fingerprint SEMUA crate → rebuild
+  ffmpeg 9.0 dari source + configure gagal bila symlink sedang hilang
+  (terbukti Fase 2, 4 Des ~19:50 WIB; dipulihkan 65 dtk setelah symlink
+  dikembalikan).
+  **FINAL (Fase 5e, 5 Des): x264 API berubah 164 → 163** — `libx264-163`
+  dari mantic.deb (file persisten `~/workspace/tools/libx264-163_0.163.3060+git5db6aa6-2build1_amd64.deb`);
+  `scripts/ensure-libx264.sh` diperbarui ke .163 — **JANGAN revert ke .164**.
+  Toolchain apt VM (nasm/yasm/clang + libx264) hilang **8× selama Fase 5**
+  (reset image sistem) — pulihkan via apt + .deb persisten sebelum build
+  yang butuh rebuild ffmpeg; build tidak butuh bila target dir bersama
+  dipakai ulang. `cargo`/`rustc` TIDAK di PATH default — rustup di
+  `~/.cargo/bin`; `CARGO_TARGET_DIR` kerja ClipVid =
+  `fase0-trial/target` (bersama). **JANGAN `cargo clean` target bersama.**
+- **FINAL (Fase 5c): `ort` 1.16.3 di-vendor** (di-yank dari crates.io) —
+  sumber arsip resmi di `fase5c-thumbnail/vendor/ort-1.16.3`
+  (SHA-256 `889dca4c…`); `cargo test` thumbnail butuh `ORT_DYLIB_PATH`
+  di env shell (wrapper `clip thumbnail` menyetel default sendiri).
 
-## 9. Yang belum diputuskan (TBD Fase 0/1)
+## 9. Yang belum diputuskan (TBD Fase 3/4)
 
-1. Format spec akhir: Rust struct vs JSON/TOML (§3.6).
-2. Target angka kecepatan (NFR-1 di PRD) — ditetapkan dari hasil trial.
+1. Format spec akhir: Rust struct vs JSON/TOML (§3.6) — **FINAL (Fase 3):
+   JSON tervalidasi (`clip.json`) + `ClipSpec` bertipe.**
+2. Target angka kecepatan (NFR-1 di PRD) — **FINAL (Fase 4): 2,73× (Nyolong
+   16,9 dtk) / 3,32× (jendela 10 dtk) / 2,48× (Nyolong dari template) /
+   ~2,8× (pilot Nenek-Horor); ambang ≥2× di klip 30–60 dtk TERPENUHI.**
 3. Apakah `Clip` fframes cukup untuk facecam PiP + torn-cut border, atau perlu
-   pemrosesan gambar kustom (crop + mask di luar `Clip`).
+   pemrosesan gambar kustom (crop + mask di luar `Clip`). — **FINAL (Fase 0):
+   YA, cukup (Clip + clipPath + poligon SVG).**
 4. Apakah `normalize_lufs` + `audio analyze` cukup menggantikan loudnorm ffmpeg
-   untuk gerbang kita, atau perlu satu pass loudnorm setelah encode.
+   untuk gerbang kita, atau perlu satu pass loudnorm setelah encode. —
+   **FINAL (Fase 0/1): YA, dengan catatan — bukan per-track, tapi trim
+   master gain + verifikasi ebur128 independen; −14,0 LUFS tercapai.**
 5. Cara upload template/skill ke agen Moni (berbagi di hari yang sama — aturan
-   Sye↔Moni tetap berlaku).
+   Sye↔Moni tetap berlaku). — **PRAKTIK FINAL: via email ke Moni di hari
+   yang sama; 4 generalisasi gerbang Fase 4 + hasil 5c GO PENUH dikirim
+   5 Des 21:0x WIB.**
 6. Apakah `fframes` dipakai sebagai dependency crates.io (v1.4.2) atau di-pin
    ke commit git — diputuskan dari kestabilan API saat prototipe.
+   **Praktik saat ini: crates.io v1.4.2 (binary terverifikasi rustc 1.100.1,
+   tiny-skia 0.12.0); keputusan formal belum dicatat.**
+7. Kalibrasi penuh pipeline warna (luma fframes ~6,5% lebih terang dari
+   HyperFrames) + verdict Boss atas deviasi caption tegak 72px dan dissolve
+   pre-roll. — **Warna FINAL (Fase 5e): Bt709, GO Boss 11:22 WIB.
+   Caption gaya v5 SUDAH di-port (italic 12°, hero 80px, gradasi emas);
+   verdict Boss atas preview v2 MASIH MENUNGGU — penahan GO engine utama.
+   Dissolve pre-roll tetap deviasi desain vs v5.**
+8. VFX sprite per-hit (Tawuran v2d) — belum diimplementasikan di Rust.
+9. Port Rust-native gerbang audit (`cargo test`) — opsi Fase 3; suite
+   Python + ffmpeg Fase 2 sudah memenuhi gerbang Fase 2. **FINAL (Fase 5b):
+   SEMUA 11 gerbang native Rust, fallback Python 0, parity terverifikasi.**
+10. Jebakan baru Fase 3: `Cargo.lock` template fresh me-resolve versi
+    crate build-script berbeda → fingerprint ffmpeg-sys berubah →
+    rebuild ffmpeg 9.0 dari source (gagal bila nasm hilang). **Template
+    HARUS membawa Cargo.lock yang di-pin ke fase0-trial/Cargo.lock.**
+11. Toolchain apt VM (nasm/yasm/clang) hilang pasca-reset VM (ketahuan
+    Fase 3) — pulihkan via apt sebelum ada build yang butuh rebuild
+    ffmpeg; tidak memblokir selama target dir bersama dipakai ulang.
+    **FINAL (Fase 5): hilang 8× selama 5–5 Des; .deb libx264-163
+    persisten di `~/workspace/tools/`; runbook `ensure-libx264.sh`
+    diperbarui ke .163.**
+12. **GO ClipVid sebagai engine utama — MASIH DITAHAN** (verdict preview v2
+    Boss belum ada). Semua fase teknis GO.
+13. Thumbnail native 16:9 belum diuji; multi-wajah / tanpa wajah belum
+    ditangani (fail-fast); `ort` 1.16.3 yanked — vendor dipertahankan,
+    nasib jangka panjangnya terbuka.
