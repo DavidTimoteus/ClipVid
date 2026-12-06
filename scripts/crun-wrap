@@ -1,0 +1,70 @@
+#!/bin/bash
+# crun-wrap — runtime wrapper untuk crun di VM ini (dipakai Docker daemon).
+#
+# Perilaku (terbukti satu per satu, docs/build.md §2.2 + §3.3):
+#  1. ociVersion 1.2 -> 1.1.0 (crun menolak spec 1.2).
+#  2. Buang linux.resources.blockIO + unified io.* (cgroup v2 cell tidak
+#     punya controller io).
+#  3. Buang network namespace + sysctl net.* (cell tidak punya CAP_NET_ADMIN;
+#     crun tidak bisa menyalakan lo).
+#  4. Potong process.capabilities ke bounding set cell (CAP_NET_ADMIN,
+#     CAP_SYS_BOOT, CAP_NET_RAW dicopot).
+# Lalu exec /usr/bin/crun dengan argumen yang sama.
+#
+# CATATAN: skrip asli hilang saat VM reset (hanya ada di /usr/local/bin);
+# ini implementasi ulang dari spesifikasi yang terdokumentasi, disimpan di
+# repo supaya reset berikutnya bisa memulihkannya verbatim
+# (scripts/post-reset.sh menyalin file ini ke /usr/local/bin/crun-wrap).
+# Docker praktis tidak dipakai di VM ini (docker run gagal di libnetwork,
+# build + run pakai Podman) — wrapper ini hanya untuk daemon Docker bila
+# dibutuhkan.
+set -u
+
+bundle=""
+prev=""
+for a in "$@"; do
+  if [ "$prev" = "--bundle" ]; then bundle="$a"; fi
+  case "$a" in
+    --bundle=*) bundle="${a#--bundle=}" ;;
+  esac
+  prev="$a"
+done
+[ -n "$bundle" ] || bundle="$PWD"
+
+config="$bundle/config.json"
+if [ -f "$config" ]; then
+  python3 - "$config" <<'PYEOF'
+import json, sys
+path = sys.argv[1]
+with open(path) as f:
+    cfg = json.load(f)
+# 1. ociVersion 1.2 -> 1.1.0
+if str(cfg.get("ociVersion", "")).startswith("1.2"):
+    cfg["ociVersion"] = "1.1.0"
+linux = cfg.get("linux", {})
+# 2. buang blockIO + unified io.*
+res = linux.get("resources", {})
+res.pop("blockIO", None)
+unified = res.get("unified", {})
+if isinstance(unified, dict):
+    for k in [k for k in unified if k.startswith("io.")]:
+        del unified[k]
+# 3. buang network namespace + sysctl net.*
+ns = linux.get("namespaces", [])
+linux["namespaces"] = [n for n in ns if n.get("type") != "network"]
+sysctl = linux.get("sysctl", {})
+if isinstance(sysctl, dict):
+    for k in [k for k in sysctl if k.startswith("net.")]:
+        del sysctl[k]
+# 4. potong capabilities ke bounding set cell
+drop = {"CAP_NET_ADMIN", "CAP_SYS_BOOT", "CAP_NET_RAW"}
+caps = cfg.get("process", {}).get("capabilities", {})
+for key in ("bounding", "effective", "permitted", "inheritable", "ambient"):
+    if isinstance(caps.get(key), list):
+        caps[key] = [c for c in caps[key] if c not in drop]
+with open(path, "w") as f:
+    json.dump(cfg, f, indent=2)
+PYEOF
+fi
+
+exec /usr/bin/crun "$@"
