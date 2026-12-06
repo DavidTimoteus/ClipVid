@@ -1468,10 +1468,13 @@ mod tests {
     /// menyebut rentangnya; batasnya sendiri diterima.
     #[test]
     fn speed_out_of_range_is_error() {
-        let (_, media_dir) = example_paths();
         for bad in [0.1, 0.24, 4.01, 8.0] {
             let mut spec = load_example();
             spec.segments[0].speed = bad;
+            // Fixture hermetic juga di sini: di CI, media dir contoh
+            // tidak punya file media asli — asersi harus mengandalkan
+            // error speed-nya saja, bukan error "file tidak ada".
+            let media_dir = fixture_media_dir(&spec, &format!("speed-bad-{bad}"));
             let v = spec.validate(&media_dir);
             assert!(!v.is_ok(), "speed {bad} harus ditolak");
             assert!(
@@ -1487,6 +1490,11 @@ mod tests {
             // clip_window-nya diperpanjang supaya yang diuji HANYA rentang.
             spec.segments[0].clip_window = [949.92, 949.92 + 7.5333 * ok];
             spec.segments[0].speed = ok;
+            // Fixture hermetic (P0-1): checkout segar CI TIDAK punya file
+            // media asli — JANGAN pakai media dir contoh langsung di sini
+            // (dulu begitu: speed 0.25 gagal di CI karena vod/wav/png
+            // "tidak ada", padahal speed-nya valid).
+            let media_dir = fixture_media_dir(&spec, &format!("speed-ok-{ok}"));
             let v = spec.validate(&media_dir);
             assert!(
                 v.is_ok(),
