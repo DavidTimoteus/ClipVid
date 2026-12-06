@@ -1,0 +1,22 @@
+[package]
+name = "fase1-prototype"
+version = "0.1.0"
+edition = "2024"
+
+# Fase 1 prototype for ClipVid: rebuild Nyolong v5 end-to-end in Rust (fframes).
+# Depends on the fframes checkout at ~/workspace/fframes-analysis (v1.4.2,
+# commit 779928ac) by path, CPU backend only (no GPU on this VM).
+# Build with CARGO_TARGET_DIR=<fase0-trial>/target so the ffmpeg 9.0 build
+# from Fase 0 (51 min cold) is reused instead of rebuilt.
+
+[[bin]]
+name = "nyolong-clip"
+path = "src/bin/nyolong_clip.rs"
+
+[dependencies]
+fframes = { path = "/home/hatch/workspace/fframes-analysis/fframes", features = ["cli", "captions", "compile-time-svgtree", "h264", "libav-agree-gpl", "build-portable"] }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+# Same posture as the fframes example templates: fast release rebuilds.
+opt-level = 3

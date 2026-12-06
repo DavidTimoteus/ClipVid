@@ -1,0 +1,33 @@
+[package]
+name = "clipvid-template"
+version = "0.1.0"
+edition = "2024"
+
+# ClipVid Fase 3 — template klip generik: satu klip = satu file clip.json
+# (data) + builder Rust generik, di atas fframes v1.4.2.
+# Build dengan CARGO_TARGET_DIR=<fase0-trial>/target supaya build ffmpeg 9.0
+# dari Fase 0 (51 menit cold) dipakai ulang, bukan dibangun ulang.
+
+[lib]
+name = "clipvid"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clip"
+path = "src/bin/clip.rs"
+
+[dependencies]
+fframes = { path = "/home/hatch/workspace/fframes-analysis/fframes", features = ["cli", "captions", "compile-time-svgtree", "h264", "libav-agree-gpl", "build-portable"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+# Same posture as the fframes example templates: fast release rebuilds.
+opt-level = 3
+# Fase 5e higiene — LTO DIBATALKAN 5 Des (lihat LAPORAN_FASE5E.md §higiene):
+# lto="fat" + codegen-units=1 menginvalidasi fingerprint build script
+# ffmpeg-sys-fframes -> re-run -> tarball prebuilt gagal chown (VM blokir
+# chown) -> fallback compile-from-source -> configure gagal (nasm tidak
+# ada). JANGAN aktifkan LTO sebelum nasm terpasang + tar chown teratasi.
+lto = "fat"
+codegen-units = 1

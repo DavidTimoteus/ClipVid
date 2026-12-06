@@ -1,0 +1,118 @@
+{
+  "$defs": {
+    "GateResult": {
+      "description": "Hasil satu gerbang — mirror dict yang dikembalikan tiap `gate_*` Python.",
+      "properties": {
+        "checks": {
+          "default": [],
+          "items": true,
+          "type": "array"
+        },
+        "elapsed_s": {
+          "description": "Diisi runner (detik, 1 desimal — sama seperti run_gates.py).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "evidence": true,
+        "id": {
+          "type": "string"
+        },
+        "margin": {
+          "description": "Margin relatif terhadap ambang penentu (audit §7.2): jarak nilai\nterukur ke ambang, dibagi |ambang| — 0,02 = 2% dari ambang.\nNone bila gerbang biner tanpa ambang numerik (G6) atau hasil\nERROR (tidak ada pengukuran).",
+          "format": "double",
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "margin_band": {
+          "description": "Band margin: \"aman\" (≥5% dari ambang), \"waspada\" (2–5%),\n\"kritis\" (<2%). None bila tidak ada pengukuran (lihat `margin`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "notes": {
+          "default": [],
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "status": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "status",
+        "summary",
+        "evidence"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/gates-report.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Laporan lengkap `gates_report.json` (satu run `clip gates`).\n`results` berurutan ALL_GATES; `verdict` = \"PASS\" bila semua PASS.\nField `schema` versi TIDAK ada di laporan ini — versioning skema hanya\nuntuk spec INPUT (clip/gates/thumbnail); laporan output berversi lewat\n`clip` + `git_rev` di run report (lihat `schemas/README.md`).",
+  "properties": {
+    "clip": {
+      "type": "string"
+    },
+    "elapsed_s": {
+      "format": "double",
+      "type": "number"
+    },
+    "gates_pass": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "gates_total": {
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "render": {
+      "type": "string"
+    },
+    "render_md5": {
+      "type": "string"
+    },
+    "results": {
+      "items": {
+        "$ref": "#/$defs/GateResult"
+      },
+      "type": "array"
+    },
+    "spec": {
+      "type": "string"
+    },
+    "verdict": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "clip",
+    "spec",
+    "render",
+    "render_md5",
+    "verdict",
+    "gates_pass",
+    "gates_total",
+    "elapsed_s",
+    "results"
+  ],
+  "title": "ClipVid gates report (gates_report.json)",
+  "type": "object"
+}

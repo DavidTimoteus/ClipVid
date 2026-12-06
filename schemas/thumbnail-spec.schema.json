@@ -1,0 +1,1019 @@
+{
+  "$defs": {
+    "Assets": {
+      "properties": {
+        "font_anton": {
+          "type": "string"
+        },
+        "font_bold": {
+          "type": "string"
+        },
+        "font_regular": {
+          "type": "string"
+        },
+        "gtavi_logo": {
+          "type": "string"
+        },
+        "paper_tex": {
+          "type": "string"
+        },
+        "rockstar": {
+          "type": "string"
+        },
+        "sunset": {
+          "type": "string"
+        },
+        "watermark": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "font_anton",
+        "font_bold",
+        "font_regular",
+        "gtavi_logo",
+        "paper_tex",
+        "rockstar",
+        "sunset",
+        "watermark"
+      ],
+      "type": "object"
+    },
+    "Card": {
+      "properties": {
+        "divider_gap": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "font_size_final": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "font_size_min": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "font_size_start": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "hl_pad": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "line_gap": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "line_h": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "lines": {
+          "description": "LINES: tiap baris = daftar (teks, nama_warna).",
+          "items": {
+            "items": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "type": "array"
+            },
+            "type": "array"
+          },
+          "type": "array"
+        },
+        "logo_d": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "logo_gap_after_hl": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "max_w": {
+          "format": "double",
+          "type": "number"
+        },
+        "max_w_measured": {
+          "format": "double",
+          "type": "number"
+        },
+        "radius": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "row_font_size": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "row_gap": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "row_icon_gap": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "shadow": {
+          "$ref": "#/$defs/CardShadow"
+        },
+        "size": {
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "y0": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "divider_gap",
+        "font_size_final",
+        "font_size_min",
+        "font_size_start",
+        "hl_pad",
+        "line_gap",
+        "line_h",
+        "lines",
+        "logo_d",
+        "logo_gap_after_hl",
+        "max_w",
+        "max_w_measured",
+        "radius",
+        "row_font_size",
+        "row_gap",
+        "row_icon_gap",
+        "shadow",
+        "size",
+        "y0"
+      ],
+      "type": "object"
+    },
+    "CardShadow": {
+      "properties": {
+        "alpha": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "blur": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "dx": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "dy": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "alpha",
+        "blur",
+        "dx",
+        "dy"
+      ],
+      "type": "object"
+    },
+    "Colors": {
+      "properties": {
+        "base": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "black": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "divider": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "gold": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "hl_blue": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "pink": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "ring": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "row_text": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "white": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "base",
+        "black",
+        "divider",
+        "gold",
+        "hl_blue",
+        "pink",
+        "ring",
+        "row_text",
+        "white"
+      ],
+      "type": "object"
+    },
+    "Crossfade": {
+      "properties": {
+        "y0": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "y1": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "y0",
+        "y1"
+      ],
+      "type": "object"
+    },
+    "Facecam": {
+      "properties": {
+        "arc_base": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "arc_coeff": {
+          "format": "double",
+          "type": "number"
+        },
+        "asset_hd": {
+          "type": "string"
+        },
+        "asset_hd_md5": {
+          "type": "string"
+        },
+        "asset_hd_size": {
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "asset_raw": {
+          "default": null,
+          "description": "Crop mentah facecam (input langkah 1 native), relatif ke work_dir.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "asset_raw_md5": {
+          "default": null,
+          "description": "md5 file `asset_raw` (pin, seperti `asset_hd_md5`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "bw_contrast": {
+          "format": "double",
+          "type": "number"
+        },
+        "cutout_model": {
+          "default": null,
+          "description": "Model cutout produksi (path absolut; `u2net_human_seg`, K4).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "cutout_model_md5": {
+          "default": null,
+          "description": "md5 file model cutout (`c09ddc2e…` untuk human_seg).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "facecam_left": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "facecam_top": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "frame": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "frame_note": {
+          "default": "",
+          "type": "string"
+        },
+        "neon_cyan": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "neon_pink": {
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "neon_strength": {
+          "format": "double",
+          "type": "number"
+        },
+        "pad": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "paper_dilate": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "paper_noise_amp": {
+          "format": "double",
+          "type": "number"
+        },
+        "paper_threshold": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pupil_canvas": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "pupil_hd": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "shadow_blur": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "shadow_offset": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "shadow_opacity": {
+          "format": "double",
+          "type": "number"
+        },
+        "shift": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "shift_computed_from": {
+          "default": "",
+          "type": "string"
+        },
+        "soft_knee": {
+          "$ref": "#/$defs/SoftKnee"
+        },
+        "torn_clip": {
+          "format": "double",
+          "type": "number"
+        },
+        "torn_seed_bottom": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "torn_seed_paper": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "trim_rows": {
+          "default": null,
+          "description": "Jumlah baris trim HD (`hd[0:trim_rows]`); harus == asset_hd_size[1].",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "arc_base",
+        "arc_coeff",
+        "asset_hd",
+        "asset_hd_md5",
+        "asset_hd_size",
+        "bw_contrast",
+        "facecam_left",
+        "facecam_top",
+        "frame",
+        "neon_cyan",
+        "neon_pink",
+        "neon_strength",
+        "pad",
+        "paper_dilate",
+        "paper_noise_amp",
+        "paper_threshold",
+        "pupil_canvas",
+        "pupil_hd",
+        "scale",
+        "shadow_blur",
+        "shadow_offset",
+        "shadow_opacity",
+        "shift",
+        "soft_knee",
+        "torn_clip",
+        "torn_seed_bottom",
+        "torn_seed_paper"
+      ],
+      "type": "object"
+    },
+    "FormatOverrides": {
+      "properties": {
+        "card_y0": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "facecam_left": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "pupil_canvas_after_shift": {
+          "default": null,
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "FormatSpec": {
+      "properties": {
+        "bar_y0": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "builder": {
+          "default": "",
+          "type": "string"
+        },
+        "crossfade": {
+          "$ref": "#/$defs/Crossfade"
+        },
+        "expected_md5": {
+          "type": "string"
+        },
+        "flip_c": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "grid_horizontals": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "mini_thumb_at": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "output": {
+          "type": "string"
+        },
+        "overrides": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FormatOverrides"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "seam": {
+          "default": null,
+          "format": "int32",
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "shutter_cy": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "size": {
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "strip": {
+          "$ref": "#/$defs/Strip"
+        }
+      },
+      "required": [
+        "bar_y0",
+        "crossfade",
+        "expected_md5",
+        "flip_c",
+        "grid_horizontals",
+        "mini_thumb_at",
+        "output",
+        "shutter_cy",
+        "size",
+        "strip"
+      ],
+      "type": "object"
+    },
+    "Gameplay": {
+      "properties": {
+        "asset": {
+          "type": "string"
+        },
+        "asset_md5": {
+          "type": "string"
+        },
+        "brightness": {
+          "format": "double",
+          "type": "number"
+        },
+        "contrast": {
+          "format": "double",
+          "type": "number"
+        },
+        "crop": {
+          "items": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "frame": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sunset_brightness": {
+          "format": "double",
+          "type": "number"
+        },
+        "unsharp": {
+          "$ref": "#/$defs/Unsharp"
+        },
+        "x_bias": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "asset",
+        "asset_md5",
+        "brightness",
+        "contrast",
+        "crop",
+        "frame",
+        "sunset_brightness",
+        "unsharp",
+        "x_bias"
+      ],
+      "type": "object"
+    },
+    "Grid": {
+      "properties": {
+        "alpha": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "verticals": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "width": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "alpha",
+        "verticals",
+        "width"
+      ],
+      "type": "object"
+    },
+    "LabelStrip": {
+      "properties": {
+        "centers": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "type": "array"
+        },
+        "font_size_final": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "font_size_min": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "font_size_start": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gold_cx": {
+          "format": "double",
+          "type": "number"
+        },
+        "gold_last": {
+          "type": "boolean"
+        },
+        "labels": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "min_gap": {
+          "format": "double",
+          "type": "number"
+        },
+        "strip_alpha": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "text_dy_9x16": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "centers",
+        "font_size_final",
+        "font_size_min",
+        "font_size_start",
+        "gold_cx",
+        "gold_last",
+        "labels",
+        "min_gap",
+        "strip_alpha",
+        "text_dy_9x16"
+      ],
+      "type": "object"
+    },
+    "SoftKnee": {
+      "properties": {
+        "factor": {
+          "format": "double",
+          "type": "number"
+        },
+        "threshold": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "factor",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "Strip": {
+      "properties": {
+        "y0": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "y1": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "y0",
+        "y1"
+      ],
+      "type": "object"
+    },
+    "Unsharp": {
+      "properties": {
+        "percent": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "radius": {
+          "format": "int32",
+          "type": "integer"
+        },
+        "threshold": {
+          "format": "int32",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "percent",
+        "radius",
+        "threshold"
+      ],
+      "type": "object"
+    },
+    "Watermark": {
+      "properties": {
+        "at": {
+          "items": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "size": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "at",
+        "size"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/thumbnail-spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "$schema": {
+      "default": null,
+      "description": "URI skema JSON untuk file ini (dipakai editor; loader mengabaikannya).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "_meta": {
+      "default": null
+    },
+    "assets": {
+      "$ref": "#/$defs/Assets"
+    },
+    "card": {
+      "$ref": "#/$defs/Card"
+    },
+    "clip": {
+      "type": "string"
+    },
+    "colors": {
+      "$ref": "#/$defs/Colors"
+    },
+    "facecam": {
+      "$ref": "#/$defs/Facecam"
+    },
+    "formats": {
+      "additionalProperties": {
+        "$ref": "#/$defs/FormatSpec"
+      },
+      "type": "object"
+    },
+    "gameplay": {
+      "$ref": "#/$defs/Gameplay"
+    },
+    "grid": {
+      "$ref": "#/$defs/Grid"
+    },
+    "label_strip": {
+      "$ref": "#/$defs/LabelStrip"
+    },
+    "out_dir": {
+      "default": "",
+      "type": "string"
+    },
+    "python": {
+      "default": "",
+      "type": "string"
+    },
+    "schema": {
+      "default": null,
+      "description": "Versi skema thumbnail.json (roadmap §6 — kebijakan di\n`schemas/README.md`). `None` (field tidak ada) = v1 — semua spec\nthumbnail produksi saat ini. Loader saat ini TIDAK menolak versi\ntak dikenal (penolakan + `clip migrate` = pekerjaan terpisah).\nJANGAN dikacaukan dengan `version` di bawah (versi DESAIN thumbnail,\nmis. \"v4\") — `schema` adalah versi FORMAT file ini.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "upscale": {
+      "default": null
+    },
+    "version": {
+      "type": "string"
+    },
+    "watermark": {
+      "$ref": "#/$defs/Watermark"
+    },
+    "work_dir": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "clip",
+    "version",
+    "assets",
+    "facecam",
+    "gameplay",
+    "grid",
+    "card",
+    "label_strip",
+    "colors",
+    "watermark",
+    "formats"
+  ],
+  "title": "ClipVid thumbnail spec (thumbnail.json)",
+  "type": "object"
+}

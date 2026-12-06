@@ -1,0 +1,65 @@
+{
+  "$defs": {
+    "Cue": {
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "words": {
+          "items": {
+            "$ref": "#/$defs/CueWord"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "start",
+        "end",
+        "words"
+      ],
+      "type": "object"
+    },
+    "CueWord": {
+      "properties": {
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "start": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "text",
+        "start",
+        "end"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/captions-file.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "Isi file word-track JSON (`cues[]` dari VTT asli). Voice chunks untuk\nducking DINAMIS diturunkan dari cue di sini — BUKAN di-hardcode di spec\n(terbukti: 11 cue Nyolong == 11 CHUNKS hardcode Fase 1, persis).",
+  "properties": {
+    "cues": {
+      "items": {
+        "$ref": "#/$defs/Cue"
+      },
+      "type": "array"
+    }
+  },
+  "required": [
+    "cues"
+  ],
+  "title": "ClipVid captions word-track file",
+  "type": "object"
+}

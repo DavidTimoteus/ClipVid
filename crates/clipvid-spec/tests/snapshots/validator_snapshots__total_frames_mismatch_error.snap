@@ -1,0 +1,7 @@
+---
+source: crates/clipvid-spec/tests/validator_snapshots.rs
+expression: v.errors
+---
+[
+  "total_frames: 9999 != sum(segmen 774f) + outro (240f) = 1014"
+]

@@ -1,0 +1,24 @@
+[package]
+name = "fase0-trial"
+version = "0.1.0"
+edition = "2024"
+
+# Trial crate for ClipVid Fase 0.
+# Depends on the fframes checkout at ~/workspace/fframes-analysis (v1.4.2,
+# commit 779928ac) by path, CPU backend only (no GPU on this VM).
+
+[[bin]]
+name = "captions-portrait"
+path = "src/bin/captions_portrait.rs"
+
+[[bin]]
+name = "tawuran-clip"
+path = "src/bin/tawuran_clip.rs"
+
+[dependencies]
+fframes = { path = "/home/hatch/workspace/fframes-analysis/fframes", features = ["cli", "captions", "compile-time-svgtree", "h264", "libav-agree-gpl", "build-portable"] }
+serde = { version = "1", features = ["derive"] }
+
+[profile.release]
+# Same posture as the fframes example templates: fast release rebuilds.
+opt-level = 3

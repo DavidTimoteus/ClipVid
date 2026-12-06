@@ -1,0 +1,5 @@
+---
+source: crates/clipvid-spec/tests/validator_snapshots.rs
+expression: parse_err(&v)
+---
+unknown field `titel`, expected one of `schema`, `$schema`, `clip`, `title`, `fps`, `width`, `height`, `total_frames`, `vod`, `facecam`, `gameplay`, `segments`, `captions`, `bgm`, `sfx`, `vfx`, `watermark`, `banner`, `grain`, `torn_cut`, `vignette`, `outro`, `master_gain_db`, `_comment` at line 1 column 2816

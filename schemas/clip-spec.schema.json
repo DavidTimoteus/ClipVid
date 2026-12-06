@@ -1,0 +1,1222 @@
+{
+  "$defs": {
+    "BadgeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "bg_color": {
+          "type": "string"
+        },
+        "bg_opacity": {
+          "format": "double",
+          "type": "number"
+        },
+        "border_color": {
+          "type": "string"
+        },
+        "border_width": {
+          "format": "double",
+          "type": "number"
+        },
+        "corner_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "font_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "h": {
+          "format": "double",
+          "type": "number"
+        },
+        "out_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pop_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rot_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "skew_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "text_color": {
+          "type": "string"
+        },
+        "text_offset": {
+          "description": "[dx, dy] offset teks dari sudut kiri-atas badge.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "until_frame": {
+          "description": "Frame terakhir badge tampil (eksklusif).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "w": {
+          "format": "double",
+          "type": "number"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "x",
+        "y",
+        "w",
+        "h",
+        "font_size",
+        "text_color",
+        "bg_color",
+        "bg_opacity",
+        "border_color",
+        "border_width",
+        "rot_deg",
+        "text_offset",
+        "skew_deg",
+        "pop_frame",
+        "out_frame",
+        "until_frame",
+        "corner_radius"
+      ],
+      "type": "object"
+    },
+    "BannerSpec": {
+      "additionalProperties": false,
+      "description": "Banner (watermark resmi) — gambar di satu strip horizontal.",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "frames": {
+          "description": "[start, end) frame tampil.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "height": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "frames",
+        "y",
+        "height"
+      ],
+      "type": "object"
+    },
+    "BgmSpec": {
+      "additionalProperties": false,
+      "description": "Satu track BGM (bagian hook/setup/tarung).",
+      "properties": {
+        "duck": {
+          "$ref": "#/$defs/DuckSpec"
+        },
+        "end": {
+          "format": "double",
+          "type": "number"
+        },
+        "fade_in": {
+          "format": "double",
+          "type": "number"
+        },
+        "fade_out": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "file": {
+          "type": "string"
+        },
+        "start": {
+          "description": "[start, end] detik global klip.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "start",
+        "end",
+        "fade_in",
+        "duck"
+      ],
+      "type": "object"
+    },
+    "CaptionClock": {
+      "enum": [
+        "Global",
+        "Scene"
+      ],
+      "type": "string"
+    },
+    "CaptionMode": {
+      "enum": [
+        "Highlight",
+        "Karaoke",
+        "Reveal",
+        "Word"
+      ],
+      "type": "string"
+    },
+    "CaptionsSpec": {
+      "additionalProperties": false,
+      "description": "Subtitle kata-per-kata (komponen fframes `Captions`, file JSON word-track\ndari VTT asli — timing TIDAK BOLEH difabrikasi).\n\nGaya v5 (standar Motion Klip, diukur dari frame render v5 Bugatti #12 —\nlihat `components::render_captions_v5`): italic sintetis (skewX 12°),\nkata hero 80px UPPERCASE saat aktif (emas gradasi + gloss), kata biasa\n72px, gradasi emas di kata aktif / putih di kata settled, stroke hitam\n6px (hero 7px) + depth, pop kata saat aktif, crossfade 5,4f ke settled.\nField `hero_words` / `hero_size` / `italic_skew_deg` / `word_gap`\nmengaktifkan gaya itu; tanpa mereka (default) caption tetap gaya lama\n(tegak, 1 ukuran, fill datar) supaya spec lama tetap me-render sama.",
+      "properties": {
+        "active": {
+          "description": "Warna fill kata aktif / spoken (gaya LAMA — dipertahankan untuk\nkompatibilitas; renderer v5 memakai gradasi emas/putih tetap, lihat\n`components::V5_CAPTION_*`). Field ini tetap di-parse, tidak dipakai\nmenggambar bila gaya v5 aktif.",
+          "type": "string"
+        },
+        "clock": {
+          "$ref": "#/$defs/CaptionClock",
+          "description": "\"Global\" | \"Scene\" (Motion Klip: Global — satu transkrip satu video)."
+        },
+        "file": {
+          "description": "File word-track JSON di media dir, mis. \"nyolong_words.captions.json\".",
+          "type": "string"
+        },
+        "font": {
+          "description": "Family font (di-resolve by family name, mis. \"Kanit\" — BUKAN \"Kanit Black\").",
+          "type": "string"
+        },
+        "font_file": {
+          "description": "File font di media dir (dicek keberadaannya), mis. \"Kanit-Black.ttf\".",
+          "type": "string"
+        },
+        "hero_size": {
+          "default": null,
+          "description": "Ukuran font kata hero (v5: 80). None = `size` (tidak ada hero).",
+          "format": "uint",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "hero_words": {
+          "default": [],
+          "description": "Kata hero v5 — cocok persis dengan `text` di word-track (termasuk\ntanda baca, mis. \"bug.\"), seperti `HERO` di `Bugatti12.tsx`.\nKata hero tampil 80px dan UPPERCASE saat aktif.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "italic_skew_deg": {
+          "default": 0.0,
+          "description": "Sudut italic sintetis (skewX, derajat) — v5: 12, diukur dari frame\nrender v5 (shear-maximization atas \"BUGATINYA\" + \"Bang,\": 11,5–12°).\n0 = tegak (gaya lama).",
+          "format": "double",
+          "type": "number"
+        },
+        "line_height": {
+          "format": "double",
+          "type": "number"
+        },
+        "mode": {
+          "$ref": "#/$defs/CaptionMode",
+          "description": "\"Highlight\" | \"Karaoke\" | \"Reveal\" | \"Word\" (default Reveal)."
+        },
+        "outline": {
+          "description": "[warna, lebar] outline (gaya LAMA — renderer v5 memakai stroke\n6px/7px tetap; field ini tetap di-parse).",
+          "maxItems": 2,
+          "minItems": 2,
+          "prefixItems": [
+            {
+              "type": "string"
+            },
+            {
+              "format": "double",
+              "type": "number"
+            }
+          ],
+          "type": "array"
+        },
+        "rect": {
+          "description": "[x, y, w, h] rect caption di kanvas.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "size": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "spoken": {
+          "type": "string"
+        },
+        "weight": {
+          "format": "uint16",
+          "maximum": 65535,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "word_gap": {
+          "default": 30.0,
+          "description": "Jarak antar-kata dalam px (v5: `margin-right: 30px`).",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "font",
+        "font_file",
+        "size",
+        "weight",
+        "line_height",
+        "mode",
+        "clock",
+        "rect",
+        "active",
+        "spoken",
+        "outline"
+      ],
+      "type": "object"
+    },
+    "CashPopSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "center": {
+          "description": "[cx, cy] titik origin skala (pusat pop).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "fill": {
+          "type": "string"
+        },
+        "font_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "out_end_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "out_start_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pop_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "skew_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "stroke": {
+          "type": "string"
+        },
+        "stroke_width": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "text_pos": {
+          "description": "[x, y] posisi teks (text-anchor middle).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "text",
+        "center",
+        "text_pos",
+        "font_size",
+        "fill",
+        "stroke",
+        "stroke_width",
+        "skew_deg",
+        "pop_frame",
+        "out_start_frame",
+        "out_end_frame"
+      ],
+      "type": "object"
+    },
+    "DuckSpec": {
+      "description": "Ducking BGM. `depth` = `Ducking { depth_db }` (mis. -6 dB);\n`under_voice` = `duck_under_voice()` (-12 dB default fframes).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "none",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "under_voice",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "db": {
+              "format": "float",
+              "type": "number"
+            },
+            "type": {
+              "const": "depth",
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "db"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "FacecamSpec": {
+      "additionalProperties": false,
+      "description": "Facecam PiP: crop dari VOD asli + posisi tampil + clip rect.\n`crop` bersifat dokumentasi (angka otoritatif = `display`, yang dihitung\ndari crop + skala di RENCANA klip); builder memakai `display` + `clip_rect`.",
+      "properties": {
+        "clip_rect": {
+          "description": "[x, y, w, h] clip-path kanvas facecam, mis. [0, 0, 1080, 540].",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "crop": {
+          "description": "[x, y, w, h] kotak webcam dalam piksel VOD, mis. [1560, 820, 360, 180].",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "display": {
+          "description": "[x, y, w, h] gambar facecam di kanvas (koordinat ABSOLUT).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crop",
+        "display",
+        "clip_rect"
+      ],
+      "type": "object"
+    },
+    "GameplaySpec": {
+      "additionalProperties": false,
+      "description": "Gameplay utama (cover-fit). Sama seperti facecam: `display` + `clip_rect`\nyang dipakai builder; `crop` dokumentasi.",
+      "properties": {
+        "clip_rect": {
+          "description": "[x, y, w, h] clip-path kanvas gameplay, mis. [0, 540, 1080, 1380].",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "crop": {
+          "description": "[x, y, w, h] crop gameplay dalam piksel VOD, mis. [350, 0, 845, 1080].",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "display": {
+          "description": "[x, y, w, h] gambar gameplay di kanvas (koordinat ABSOLUT).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crop",
+        "display",
+        "clip_rect"
+      ],
+      "type": "object"
+    },
+    "GoldFlashSpec": {
+      "additionalProperties": false,
+      "description": "Flash emas radial di satu frame (mis. \"Alhamdulillah\" clip 568).",
+      "properties": {
+        "fall_frames": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "peak": {
+          "format": "double",
+          "type": "number"
+        },
+        "rise_frames": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "frame",
+        "rise_frames",
+        "fall_frames",
+        "peak"
+      ],
+      "type": "object"
+    },
+    "GradeSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "bri": {
+          "format": "double",
+          "type": "number"
+        },
+        "con": {
+          "format": "double",
+          "type": "number"
+        },
+        "sat": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "sat",
+        "con",
+        "bri"
+      ],
+      "type": "object"
+    },
+    "GrainSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "opacity": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "opacity"
+      ],
+      "type": "object"
+    },
+    "OutroSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "frames": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "range": {
+          "description": "[start, end] detik file outro yang dimainkan.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "frames",
+        "range"
+      ],
+      "type": "object"
+    },
+    "OverlaySpec": {
+      "additionalProperties": false,
+      "description": "Gambar overlay full-frame (watermark) pada rentang frame.",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "frames": {
+          "description": "[start, end) frame tampil.",
+          "items": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "file",
+        "frames"
+      ],
+      "type": "object"
+    },
+    "PushInSpec": {
+      "additionalProperties": false,
+      "description": "Push-in gameplay linear (S1 Nyolong: 1.00 -> 1.05, origin absolut).",
+      "properties": {
+        "from": {
+          "format": "double",
+          "type": "number"
+        },
+        "origin": {
+          "description": "[x, y] titik origin absolut kanvas, mis. [540, 1230].",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "to": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "from",
+        "to",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "SegmentSpec": {
+      "additionalProperties": false,
+      "description": "Satu segmen (scene). `scene_global_start` TIDAK disimpan — dihitung\nbuilder dari frame kumulatif (dikurangi 30f bila fade_in, karena\n`Overlap::Previous(0.5)` memperpanjang scene — LAPORAN_FASE1 §6.3).",
+      "properties": {
+        "clip_window": {
+          "description": "[start, end] detik VOD yang dimainkan Clip (TERMASUK 0,5 dtk pre-roll\nbila fade_in — jendela tayang + pre-roll).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "fade_in": {
+          "type": "boolean"
+        },
+        "fade_out": {
+          "type": "boolean"
+        },
+        "frames": {
+          "description": "Durasi segmen dalam frame (nominal, tanpa pre-roll dissolve).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "grade": {
+          "$ref": "#/$defs/GradeSpec"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "push_in": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/PushInSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vod_window_start": {
+          "description": "Detik VOD pada voice_window[0] (dipakai hitung offset voice track).",
+          "format": "double",
+          "type": "number"
+        },
+        "voice_window": {
+          "description": "[start, end] detik global klip yang dicakup voice segmen ini.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "zoom_punch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ZoomPunchSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "frames",
+        "clip_window",
+        "voice_window",
+        "vod_window_start",
+        "grade",
+        "fade_in",
+        "fade_out"
+      ],
+      "type": "object"
+    },
+    "SfxSpec": {
+      "additionalProperties": false,
+      "description": "Satu SFX pada frame impact (onset 1-2f LEBIH AWAL dari kontak visual —\npelajaran Tawuran v2b/v2c: onset burst = kontak).",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "frame": {
+          "description": "Frame klip tempat SFX mulai (bukan detik — frame yang diukur).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "gain_db": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "frame",
+        "gain_db"
+      ],
+      "type": "object"
+    },
+    "StickerSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "pop_frame": {
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "rot_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "text": {
+          "type": "string"
+        },
+        "until_frame": {
+          "description": "Frame terakhir sticker tampil (eksklusif).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "x": {
+          "format": "double",
+          "type": "number"
+        },
+        "y": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "text",
+        "x",
+        "y",
+        "rot_deg",
+        "pop_frame",
+        "until_frame"
+      ],
+      "type": "object"
+    },
+    "StickerStyle": {
+      "additionalProperties": false,
+      "properties": {
+        "back_out_s": {
+          "format": "double",
+          "type": "number"
+        },
+        "bg_color": {
+          "type": "string"
+        },
+        "border_color": {
+          "type": "string"
+        },
+        "border_width": {
+          "format": "double",
+          "type": "number"
+        },
+        "corner_radius": {
+          "format": "double",
+          "type": "number"
+        },
+        "font_size": {
+          "format": "double",
+          "type": "number"
+        },
+        "h": {
+          "format": "double",
+          "type": "number"
+        },
+        "pop_frames": {
+          "description": "Frame animasi pop-in (back.out dari skala pop_from_scale).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "pop_from_scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "shadow_offset": {
+          "description": "[dx, dy] bayangan datar (tanpa blur — lambat di CPU).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "shadow_opacity": {
+          "format": "double",
+          "type": "number"
+        },
+        "skew_deg": {
+          "format": "double",
+          "type": "number"
+        },
+        "text_color": {
+          "type": "string"
+        },
+        "text_offset": {
+          "description": "[dx, dy] offset teks dari sudut kiri-atas sticker.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "w": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "w",
+        "h",
+        "font_size",
+        "text_color",
+        "bg_color",
+        "border_color",
+        "border_width",
+        "shadow_offset",
+        "shadow_opacity",
+        "text_offset",
+        "skew_deg",
+        "pop_frames",
+        "pop_from_scale",
+        "back_out_s",
+        "corner_radius"
+      ],
+      "type": "object"
+    },
+    "TornCutSpec": {
+      "additionalProperties": false,
+      "description": "Tepi torn-cut putih di bawah facecam (poligon jagged — titik-titik\neksak disimpan sebagai data, bukan ditebak prosedural).",
+      "properties": {
+        "points": {
+          "description": "Titik poligon \"x,y x,y ...\" (termasuk penutup bawah).",
+          "type": "string"
+        },
+        "until_frame": {
+          "description": "Frame terakhir torn-cut tampil (eksklusif, = outro_start).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "points",
+        "until_frame"
+      ],
+      "type": "object"
+    },
+    "VfxSpec": {
+      "additionalProperties": false,
+      "description": "Semua VFX overlay (data-driven; animasinya perilaku tetap builder).",
+      "properties": {
+        "badge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BadgeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cash_pop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CashPopSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "gold_flash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/GoldFlashSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sticker_style": {
+          "$ref": "#/$defs/StickerStyle",
+          "description": "Gaya bersama semua sticker (satu jenis sticker per klip)."
+        },
+        "stickers": {
+          "items": {
+            "$ref": "#/$defs/StickerSpec"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "sticker_style"
+      ],
+      "type": "object"
+    },
+    "VignetteSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "cx": {
+          "format": "double",
+          "type": "number"
+        },
+        "cy": {
+          "format": "double",
+          "type": "number"
+        },
+        "max_opacity": {
+          "description": "Opasitas hitam maksimum di tepi, mis. 0.3.",
+          "format": "double",
+          "type": "number"
+        },
+        "r": {
+          "format": "double",
+          "type": "number"
+        },
+        "transparent_until": {
+          "description": "Offset stop transparan (0..1), mis. 0.55.",
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cx",
+        "cy",
+        "r",
+        "transparent_until",
+        "max_opacity"
+      ],
+      "type": "object"
+    },
+    "ZoomPunchSpec": {
+      "additionalProperties": false,
+      "description": "Zoom-punch facecam (S3 Nyolong: snap 1.0 -> 1.12 di \"Alhamdulillah\").",
+      "properties": {
+        "hold_until": {
+          "description": "Detik scene-local hold berakhir / ramp-out dimulai, mis. 4.2833.",
+          "format": "double",
+          "type": "number"
+        },
+        "origin": {
+          "description": "[x, y] titik origin absolut, mis. [345, 225] (pusat wajah facecam).",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "release_frames": {
+          "description": "Frame untuk ramp-out (ease-in-out), mis. 15.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "scale": {
+          "format": "double",
+          "type": "number"
+        },
+        "snap_at": {
+          "description": "Detik scene-local snap dimulai, mis. 1.1.",
+          "format": "double",
+          "type": "number"
+        },
+        "snap_frames": {
+          "description": "Frame untuk snap (ease-out), mis. 6.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "scale",
+        "snap_at",
+        "snap_frames",
+        "hold_until",
+        "release_frames",
+        "origin"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/clip-spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Satu klip penuh. Field `_comment` / `note` diabaikan builder (untuk\ncatatan manusia di JSON, karena JSON tidak punya komentar).",
+  "properties": {
+    "$schema": {
+      "default": null,
+      "description": "URI skema JSON untuk file ini (mis. path `schemas/clip-spec.schema.json`\n— dipakai editor untuk autocomplete; loader mengabaikannya).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "_comment": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "banner": {
+      "$ref": "#/$defs/BannerSpec"
+    },
+    "bgm": {
+      "items": {
+        "$ref": "#/$defs/BgmSpec"
+      },
+      "type": "array"
+    },
+    "captions": {
+      "$ref": "#/$defs/CaptionsSpec"
+    },
+    "clip": {
+      "description": "Slug klip, mis. \"nyolong\". Dipakai nama output default + run report.",
+      "type": "string"
+    },
+    "facecam": {
+      "$ref": "#/$defs/FacecamSpec"
+    },
+    "fps": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "gameplay": {
+      "$ref": "#/$defs/GameplaySpec"
+    },
+    "grain": {
+      "$ref": "#/$defs/GrainSpec"
+    },
+    "height": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "master_gain_db": {
+      "description": "Trim master gain (dB) — dikalibrasi dari `audio analyze` + ebur128\nindependen (bukan per-track normalize_lufs — PRD FR-05).",
+      "format": "float",
+      "type": "number"
+    },
+    "outro": {
+      "$ref": "#/$defs/OutroSpec"
+    },
+    "schema": {
+      "default": null,
+      "description": "Versi skema clip.json (roadmap §6 — kebijakan versioning di\n`schemas/README.md`). `None` (field tidak ada) = v1 — semua spec\nproduksi saat ini. Loader saat ini TIDAK menolak versi tak dikenal\n(penolakan + `clip migrate` = pekerjaan terpisah); field ini hanya\ndicatat + divalidasi JSON Schema.",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "segments": {
+      "items": {
+        "$ref": "#/$defs/SegmentSpec"
+      },
+      "type": "array"
+    },
+    "sfx": {
+      "items": {
+        "$ref": "#/$defs/SfxSpec"
+      },
+      "type": "array"
+    },
+    "title": {
+      "description": "Judul YouTube (metadata — TIDAK di-render ke video).",
+      "type": "string"
+    },
+    "torn_cut": {
+      "$ref": "#/$defs/TornCutSpec"
+    },
+    "total_frames": {
+      "description": "Jumlah frame total = sum(segmen) + outro.frames.",
+      "format": "uint",
+      "minimum": 0,
+      "type": "integer"
+    },
+    "vfx": {
+      "$ref": "#/$defs/VfxSpec"
+    },
+    "vignette": {
+      "$ref": "#/$defs/VignetteSpec"
+    },
+    "vod": {
+      "description": "File VOD tunggal (video+audio, metode Moni), basename di media dir.",
+      "type": "string"
+    },
+    "watermark": {
+      "$ref": "#/$defs/OverlaySpec"
+    },
+    "width": {
+      "format": "uint32",
+      "minimum": 0,
+      "type": "integer"
+    }
+  },
+  "required": [
+    "clip",
+    "title",
+    "fps",
+    "width",
+    "height",
+    "total_frames",
+    "vod",
+    "facecam",
+    "gameplay",
+    "segments",
+    "captions",
+    "vfx",
+    "watermark",
+    "banner",
+    "grain",
+    "torn_cut",
+    "vignette",
+    "outro",
+    "master_gain_db"
+  ],
+  "title": "ClipVid clip spec (clip.json)",
+  "type": "object"
+}

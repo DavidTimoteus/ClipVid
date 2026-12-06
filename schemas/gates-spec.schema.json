@@ -1,0 +1,751 @@
+{
+  "$defs": {
+    "BadgeSpec": {
+      "properties": {
+        "box": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "frame": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min_frac": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "box",
+        "frame",
+        "min_frac"
+      ],
+      "type": "object"
+    },
+    "BgmSpec": {
+      "properties": {
+        "band": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "dur": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "template": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "dur",
+        "name",
+        "start",
+        "template"
+      ],
+      "type": "object"
+    },
+    "CashPopSpec": {
+      "properties": {
+        "box": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "frame": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min_frac": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "box",
+        "frame",
+        "min_frac"
+      ],
+      "type": "object"
+    },
+    "DecompSpec": {
+      "properties": {
+        "dialog_windows_frames": {
+          "items": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 2,
+            "minItems": 2,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "dialog_windows_frames"
+      ],
+      "type": "object"
+    },
+    "DissolveSpec": {
+      "properties": {
+        "boundaries": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "half_window": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min_full_luma": {
+          "description": "Disimpan sebagai Value mentah (bukan f64) supaya JSON laporan\nmenulis int bila spec-nya int (12, bukan 12.0) — koreksi kosmetik\nStage 2 (koordinator menemukan 12.0 vs 12 di diff JSON mentah).\nAkses numerik lewat min_*_f64() di bawah."
+        },
+        "min_game_luma": true,
+        "step": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "boundaries",
+        "half_window",
+        "min_full_luma",
+        "min_game_luma",
+        "step"
+      ],
+      "type": "object"
+    },
+    "DominanceSpec": {
+      "description": "Satu batas dominance (G4): boundary + kata pertama + toleransi.",
+      "properties": {
+        "boundary": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "first_word": {
+          "type": "string"
+        },
+        "tol": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "boundary",
+        "first_word",
+        "tol"
+      ],
+      "type": "object"
+    },
+    "DuckingSpec": {
+      "properties": {
+        "gap_frames": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "gap_seconds": {
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "min_dynamic_ratio": {
+          "format": "double",
+          "type": "number"
+        },
+        "scheming_template": {
+          "type": "string"
+        },
+        "voice_frames": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "gap_frames",
+        "gap_seconds",
+        "min_dynamic_ratio",
+        "scheming_template",
+        "voice_frames"
+      ],
+      "type": "object"
+    },
+    "EyeCheckSpec": {
+      "properties": {
+        "frames": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "min_full_luma_outro": {
+          "format": "double",
+          "type": "number"
+        },
+        "min_full_luma_pre_outro": {
+          "format": "double",
+          "type": "number"
+        },
+        "min_game_luma": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "frames",
+        "min_full_luma_outro",
+        "min_full_luma_pre_outro",
+        "min_game_luma"
+      ],
+      "type": "object"
+    },
+    "FlashSpec": {
+      "properties": {
+        "center": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "f0": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "f1": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "min_lift": {
+          "format": "double",
+          "type": "number"
+        },
+        "radius": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "center",
+        "f0",
+        "f1",
+        "min_lift",
+        "radius"
+      ],
+      "type": "object"
+    },
+    "LoudnormSpec": {
+      "properties": {
+        "max_tp": {
+          "format": "double",
+          "type": "number"
+        },
+        "target_lufs": {
+          "format": "double",
+          "type": "number"
+        },
+        "tol": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "target_lufs",
+        "tol",
+        "max_tp"
+      ],
+      "type": "object"
+    },
+    "OutroSpec": {
+      "properties": {
+        "frames": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "min_blue_frac": {
+          "format": "double",
+          "type": "number"
+        }
+      },
+      "required": [
+        "frames",
+        "min_blue_frac"
+      ],
+      "type": "object"
+    },
+    "ProbesSpec": {
+      "properties": {
+        "arbiter_max_r": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "crop_final": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "crop_src": {
+          "default": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "description": "Stage 3 (G7): crop sumber + daftar probe + resize + ambang.",
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "max_diff": {
+          "default": 0.0,
+          "format": "double",
+          "type": "number"
+        },
+        "points": {
+          "default": [],
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "resize": {
+          "default": [
+            0,
+            0
+          ],
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "crop_final"
+      ],
+      "type": "object"
+    },
+    "ReferencesSpec": {
+      "properties": {
+        "v5_final": {
+          "default": null,
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "v5_raw_dialog": {
+          "default": "",
+          "type": "string"
+        },
+        "vod": {
+          "default": "",
+          "description": "Stage 3 (G7): VOD sumber (untuk ekstraksi frame bila cache kosong).",
+          "type": "string"
+        }
+      },
+      "type": "object"
+    },
+    "SfxSpec": {
+      "description": "Satu SFX (G1): nama + pita + durasi + kind + start + template.",
+      "properties": {
+        "band": {
+          "items": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "dur": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "start": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "template": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "band",
+        "dur",
+        "kind",
+        "name",
+        "start",
+        "template"
+      ],
+      "type": "object"
+    },
+    "SrcFrameCacheSpec": {
+      "properties": {
+        "dir": {
+          "type": "string"
+        },
+        "pattern": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "dir",
+        "pattern"
+      ],
+      "type": "object"
+    },
+    "VfxSpec": {
+      "properties": {
+        "badge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/BadgeSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cash_pop": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CashPopSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "flash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/FlashSpec"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "sticker_min_red": {
+          "format": "double",
+          "type": "number"
+        },
+        "stickers": {
+          "description": "[x, y, pop_frame] per sticker.",
+          "items": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "type": "array"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "stickers",
+        "sticker_min_red"
+      ],
+      "type": "object"
+    },
+    "WordAuditSpec": {
+      "properties": {
+        "min_count": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "tol_frames": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "total": {
+          "default": 0,
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "min_count",
+        "tol_frames"
+      ],
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/gates-spec.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "properties": {
+    "$schema": {
+      "default": null,
+      "description": "URI skema JSON untuk file ini (dipakai editor; loader mengabaikannya).",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "base_dir": {
+      "default": "",
+      "type": "string"
+    },
+    "bgm": {
+      "items": {
+        "$ref": "#/$defs/BgmSpec"
+      },
+      "type": "array"
+    },
+    "decomp": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DecompSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dissolve": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DissolveSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "dominance": {
+      "items": {
+        "$ref": "#/$defs/DominanceSpec"
+      },
+      "type": "array"
+    },
+    "dominance_corr0_min": {
+      "default": 0.0,
+      "format": "double",
+      "type": "number"
+    },
+    "dominance_corr_windows_frames": {
+      "default": [],
+      "items": {
+        "items": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "maxItems": 2,
+        "minItems": 2,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "ducking": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/DuckingSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "eye_check": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/EyeCheckSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "loudnorm": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/LoudnormSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outro": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OutroSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "outro_start": {
+      "default": 0,
+      "format": "int64",
+      "type": "integer"
+    },
+    "probes": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ProbesSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "references": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ReferencesSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "render": {
+      "type": "string"
+    },
+    "schema": {
+      "default": null,
+      "description": "Versi skema gates-spec.json (roadmap §6 — kebijakan di\n`schemas/README.md`). `None` (field tidak ada) = v1 — semua spec\ngates produksi saat ini. Loader saat ini TIDAK menolak versi tak\ndikenal (penolakan + `clip migrate` = pekerjaan terpisah).",
+      "format": "uint32",
+      "minimum": 0,
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "segments": {
+      "default": [],
+      "items": {
+        "items": {
+          "format": "double",
+          "type": "number"
+        },
+        "maxItems": 3,
+        "minItems": 3,
+        "type": "array"
+      },
+      "type": "array"
+    },
+    "sfx": {
+      "items": {
+        "$ref": "#/$defs/SfxSpec"
+      },
+      "type": "array"
+    },
+    "sfx_decomp_min_peak_baseline": {
+      "default": 0.0,
+      "format": "double",
+      "type": "number"
+    },
+    "src_frame_cache": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SrcFrameCacheSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "total_frames": {
+      "default": 0,
+      "format": "int64",
+      "type": "integer"
+    },
+    "vfx": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/VfxSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "word_audit": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/WordAuditSpec"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "words_file": {
+      "default": "",
+      "type": "string"
+    }
+  },
+  "required": [
+    "render"
+  ],
+  "title": "ClipVid gates spec (audit input)",
+  "type": "object"
+}
