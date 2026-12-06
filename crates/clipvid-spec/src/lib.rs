@@ -7,6 +7,7 @@
 //! Sumber: `fase3-skill/template/src/spec.rs` (tidak diubah kecuali path
 //! test yang mengikuti lokasi workspace).
 
+pub mod migrate;
 pub mod spec;
 
 // Re-export SELURUH isi spec di root crate: `clipvid` (lib + components)

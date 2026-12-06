@@ -313,6 +313,107 @@ fn parse_gates_args(args: &[String]) -> Result<GatesArgs, String> {
     })
 }
 
+/// `clip migrate <clip.json> [--force]` (roadmap §9.7, schema v2).
+///
+/// Baca clip.json v1 → hasilkan v2 (stamp `schema: 2` + `$schema`
+/// kanonis) → tampilkan diff tingkat field → tulis HANYA dengan
+/// `--force` atau konfirmasi interaktif `y`. Tanpa keduanya, file
+/// TIDAK diubah. Render-identik: v1 tanpa `speed` ≡ v2 hasil migrate
+/// (`speed` default 1.0), jadi migrate aman untuk spec produksi.
+pub fn run_migrate(args: &[String]) -> ExitCode {
+    const USAGE: &str = "Pakai: clip migrate <clip.json> [--force]\n\n  Menaikkan clip.json v1 ke v2 (schema: 2 + $schema kanonis). \
+Menampilkan diff dulu; menulis file HANYA dengan --force atau bila \
+Anda menjawab y pada prompt konfirmasi. Tanpa konfirmasi, file tidak \
+diubah. File yang sudah v2 dilaporkan tanpa perubahan; versi > 2 ditolak.";
+    let mut file: Option<String> = None;
+    let mut force = false;
+    for a in args {
+        match a.as_str() {
+            "--help" | "-h" => {
+                println!("{USAGE}");
+                return ExitCode::SUCCESS;
+            }
+            "--force" => force = true,
+            _ if a.starts_with('-') => {
+                eprintln!("error: flag tidak dikenal: {a}\n{USAGE}");
+                return ExitCode::from(2);
+            }
+            _ if file.is_none() => file = Some(a.clone()),
+            _ => {
+                eprintln!("error: hanya satu file yang bisa di-migrate\n{USAGE}");
+                return ExitCode::from(2);
+            }
+        }
+    }
+    let Some(file) = file else {
+        eprintln!("error: file clip.json wajib diisi\n{USAGE}");
+        return ExitCode::from(2);
+    };
+    let path = Path::new(&file);
+    let text = match std::fs::read_to_string(path) {
+        Ok(t) => t,
+        Err(e) => {
+            eprintln!("error: gagal membaca {}: {e}", path.display());
+            return ExitCode::FAILURE;
+        }
+    };
+    let m = match clipvid_spec::migrate::migrate_spec_text(&text) {
+        Ok(m) => m,
+        Err(e) => {
+            eprintln!("error: migrate gagal: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    println!(
+        "migrate: {} (schema v{} -> v{})",
+        path.display(),
+        m.old_version,
+        clipvid_spec::SCHEMA_VERSION
+    );
+    for line in &m.diff {
+        println!("  {line}");
+    }
+    if m.already_current {
+        println!("tidak ada perubahan — file sudah v2.");
+        return ExitCode::SUCCESS;
+    }
+    if !force {
+        use std::io::Write;
+        print!("Tulis perubahan ke {}? [y/N]: ", path.display());
+        let _ = std::io::stdout().flush();
+        let mut answer = String::new();
+        match std::io::stdin().read_line(&mut answer) {
+            Ok(_) => {
+                let a = answer.trim().to_ascii_lowercase();
+                if a != "y" && a != "yes" {
+                    println!(
+                        "dibatalkan — file tidak diubah (pakai --force untuk menulis tanpa konfirmasi)."
+                    );
+                    return ExitCode::SUCCESS;
+                }
+            }
+            Err(e) => {
+                eprintln!("error: gagal membaca konfirmasi: {e} — file tidak diubah.");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
+    match std::fs::write(path, &m.new_text) {
+        Ok(()) => {
+            println!(
+                "ditulis: {} (schema v{} -> v2)",
+                path.display(),
+                m.old_version
+            );
+            ExitCode::SUCCESS
+        }
+        Err(e) => {
+            eprintln!("error: gagal menulis {}: {e}", path.display());
+            ExitCode::FAILURE
+        }
+    }
+}
+
 pub fn run_gates(args: &[String]) -> ExitCode {
     let t_wrap0 = Instant::now();
     let parsed = match parse_gates_args(args) {

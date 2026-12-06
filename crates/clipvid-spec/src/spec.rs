@@ -29,7 +29,24 @@ pub const DISSOLVE_SEC: f64 = 0.5;
 /// Versi skema clip.json saat ini (roadmap §6). Spec tanpa field `schema`
 /// dianggap v1. Naikkan HANYA pada perubahan yang memecah kompatibilitas
 /// (field wajib baru / hapus / ubah tipe) — lihat `schemas/README.md`.
-pub const SCHEMA_VERSION: u32 = 1;
+/// v2 (7 Des 2026): `SegmentSpec.speed` — field opsional dengan default,
+/// tapi loader kini MENOLAK versi tak dikenal (dulu diabaikan) + `clip
+/// migrate` tersedia, jadi bump ini menandai "builder ini paham speed".
+pub const SCHEMA_VERSION: u32 = 2;
+
+/// URI `$schema` kanonis untuk clip.json (dipakai `clip migrate` saat
+/// men-stamp file ke v2; `$id` di `schemas/clip-spec.schema.json` sama).
+pub const SCHEMA_CANONICAL_URI: &str =
+    "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/clip-spec.schema.json";
+
+/// Rentang `SegmentSpec.speed` yang valid (0,25×–4×). Alasan: fframes
+/// `PlaybackSpeed` mengkuantisasi ke 1/1000 (0,25 = 250, presisi cukup);
+/// di bawah 0,25× gerakan jadi slideshow + satu segmen 60 fps butuh
+/// jendela VOD 4× durasi scene; di atas 4× nyaris tidak ada VOD yang
+/// tercakup per frame + risiko blank (lihat validasi cakupan clip_window).
+pub const SPEED_MIN: f64 = 0.25;
+/// Lihat `SPEED_MIN`.
+pub const SPEED_MAX: f64 = 4.0;
 
 /// Toleransi perbandingan float untuk nilai yang dibulatkan ke 4 desimal
 /// (semua waktu di spec ditulis dari frame/60 yang dibulatkan).
@@ -44,9 +61,10 @@ const EPS: f64 = 1e-3;
 pub struct ClipSpec {
     /// Versi skema clip.json (roadmap §6 — kebijakan versioning di
     /// `schemas/README.md`). `None` (field tidak ada) = v1 — semua spec
-    /// produksi saat ini. Loader saat ini TIDAK menolak versi tak dikenal
-    /// (penolakan + `clip migrate` = pekerjaan terpisah); field ini hanya
-    /// dicatat + divalidasi JSON Schema.
+    /// produksi saat ini. Versi yang dikenal loader ini: tidak ada (= v1),
+    /// 1, 2 (`SCHEMA_VERSION`). Versi lain DITOLAK di load dengan pesan
+    /// yang menyebut `clip migrate` — jangan render spec dari masa depan
+    /// dengan builder yang tidak paham field barunya.
     #[serde(default)]
     pub schema: Option<u32>,
     /// URI skema JSON untuk file ini (mis. path `schemas/clip-spec.schema.json`
@@ -129,6 +147,27 @@ pub struct SegmentSpec {
     pub voice_window: [f64; 2],
     /// Detik VOD pada voice_window[0] (dipakai hitung offset voice track).
     pub vod_window_start: f64,
+    /// Laju maju waktu-VOD GAMEPLAY di dalam segmen ini (slow-mo /
+    /// fast-forward), 0.25..=4.0, default 1.0 (tidak ada di spec v1 =
+    /// 1.0). 0.5 = setengah kecepatan: gameplay hanya menempuh
+    /// `clip_window × speed` detik VOD selama segmen — sisanya "tertinggal"
+    /// dari voice, BY DESIGN (preseden: Criminal Date v4 Remotion —
+    /// slow-mo gameplay-only, gameplay ketinggalan voice ~1,5 dtk setelah
+    /// zona, Boss terima).
+    ///
+    /// Yang TIDAK berubah: `frames`, `total_frames`, `scene_global_start`,
+    /// `voice_window` — durasi klip tetap; yang berubah hanya berapa detik
+    /// VOD yang dicakup gambar gameplay. Facecam TIDAK ikut (selalu 1×),
+    /// voice/audio/caption/SFX/BGM tetap 1× (tidak di-stretch).
+    /// Wiring: `components::SegmentScene::new` — `.speed()` HANYA pada
+    /// Clip gameplay.
+    ///
+    /// Batas bawah implisit: `clip_window / speed` harus masih menutupi
+    /// durasi scene (divalidasi — bila tidak, ekor segmen gameplay-nya
+    /// kosong karena fframes `Clip::source_seconds` mengembalikan None
+    /// melewati akhir klip).
+    #[serde(default = "default_segment_speed")]
+    pub speed: f64,
     pub grade: GradeSpec,
     pub fade_in: bool,
     pub fade_out: bool,
@@ -233,6 +272,13 @@ pub struct CaptionsSpec {
 
 fn default_word_gap() -> f64 {
     30.0
+}
+
+/// Default `SegmentSpec.speed`: 1.0 (tanpa slow-mo). Dipakai serde
+/// `default = ...` — `#[serde(default)]` polos pada f64 memberi 0.0,
+/// yang BUKAN kecepatan valid.
+fn default_segment_speed() -> f64 {
+    1.0
 }
 
 impl CaptionsSpec {
@@ -509,13 +555,40 @@ impl Validation {
 
 // ---------- load + validate ----------
 
+/// Versi `schema` yang dikenal loader ini: tidak ada (= v1), 1, 2.
+/// Versi lain ditolak — spec dari builder yang lebih baru bisa membawa
+/// field yang builder ini tidak pahami, jadi diam-diam mengabaikan versi
+/// (perilaku lama) dilarang. Pesan menyebut `clip migrate` sebagai jalan
+/// keluar (v1 → v2; versi > 2 butuh builder yang lebih baru).
+pub fn check_schema_version(schema: Option<u32>) -> Result<(), String> {
+    match schema {
+        None | Some(1) | Some(2) => Ok(()),
+        Some(v) => Err(format!(
+            "schema: versi {v} tidak dikenal builder ini (dikenal: 1, 2) — \
+             jangan render spec ini sebelum diperiksa; spec v1 (tanpa field \
+             `schema`, atau `schema: 1`) dimigrasi dengan `clip migrate <file>`; \
+             versi {v} > {SCHEMA_VERSION} butuh builder ClipVid yang lebih baru"
+        )),
+    }
+}
+
 impl ClipSpec {
     /// Baca + parse clip.json. Error di sini = JSON tidak valid / field
-    /// tidak dikenal (deny_unknown_fields) / tipe salah — dengan pesan serde.
+    /// tidak dikenal (deny_unknown_fields) / tipe salah — dengan pesan serde
+    /// — ATAU versi `schema` tak dikenal (lihat `check_schema_version`).
     pub fn load(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("baca spec {}: {e}", path.display()))?;
-        serde_json::from_str(&text).map_err(|e| format!("parse spec {}: {e}", path.display()))
+        Self::load_str(&text, &path.display().to_string())
+    }
+
+    /// Parse clip.json dari string (dipakai `load` + `clip migrate` untuk
+    /// memverifikasi hasil migrasi tanpa tulis file dulu).
+    pub fn load_str(text: &str, what: &str) -> Result<Self, String> {
+        let spec: Self =
+            serde_json::from_str(text).map_err(|e| format!("parse spec {what}: {e}"))?;
+        check_schema_version(spec.schema)?;
+        Ok(spec)
     }
 
     /// Durasi total klip dalam detik.
@@ -637,6 +710,38 @@ impl ClipSpec {
                     &mut v,
                     format!("{p}.clip_window: {:?} tidak valid", seg.clip_window),
                 );
+            }
+            // Slow-mo (v2): rentang + cakupan. Di luar 0.25..=4.0 ditolak
+            // (lihat SPEED_MIN/SPEED_MAX untuk alasannya); NaN juga
+            // tertolak karena `contains` mengembalikan false untuk NaN.
+            if !(SPEED_MIN..=SPEED_MAX).contains(&seg.speed) {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.speed: {} di luar {SPEED_MIN}..={SPEED_MAX} (0.5 = setengah kecepatan)",
+                        seg.speed
+                    ),
+                );
+            } else {
+                // Cakupan clip_window: gameplay menempuh clip_window/speed
+                // detik VOD selama scene; bila kurang dari durasi scene,
+                // ekor segmen gameplay-nya KOSONG (fframes Clip mengembalikan
+                // None melewati akhir klip). Toleransi 1 frame untuk
+                // pembulatan 4 desimal (Nyolong S1/S3 di 1× sudah defisit
+                // ~0,003 dtk dan tetap valid — ekornya tertutup dissolve).
+                let overlap = (self.fps as f64 * DISSOLVE_SEC).round() as usize;
+                let real_frames = seg.frames + if seg.fade_in { overlap } else { 0 };
+                let scene_dur = real_frames as f64 / self.fps as f64;
+                let covered = (seg.clip_window[1] - seg.clip_window[0]) / seg.speed;
+                if covered < scene_dur - 1.0 / self.fps as f64 - EPS {
+                    err(
+                        &mut v,
+                        format!(
+                            "{p}.speed: {} terlalu cepat untuk clip_window {:?} — gameplay hanya menutupi {covered:.4}s VOD dari durasi scene {scene_dur:.4}s (ekor segmen akan kosong); perpanjang clip_window atau turunkan speed",
+                            seg.speed, seg.clip_window
+                        ),
+                    );
+                }
             }
             if seg.voice_window[1] <= seg.voice_window[0] || seg.voice_window[0] < 0.0 {
                 err(
@@ -1344,5 +1449,127 @@ mod tests {
         }];
         let errs = validate_cues(&cues);
         assert!(!errs.is_empty());
+    }
+
+    // ---------- slow-mo v2 (7 Des 2026) ----------
+
+    /// Spec v1 (tanpa field `speed`) = speed 1.0 di semua segmen, dan
+    /// tetap lolos validasi (kompatibel mundur).
+    #[test]
+    fn speed_defaults_to_1_for_v1_spec() {
+        let spec = load_example();
+        assert!(spec.schema.is_none(), "contoh Nyolong adalah spec v1");
+        assert!(spec.segments.iter().all(|s| s.speed == 1.0));
+        let media_dir = fixture_media_dir(&spec, "speed-default");
+        assert!(spec.validate(&media_dir).is_ok());
+    }
+
+    /// Speed di luar 0.25..=4.0 ditolak validator dengan pesan yang
+    /// menyebut rentangnya; batasnya sendiri diterima.
+    #[test]
+    fn speed_out_of_range_is_error() {
+        let (_, media_dir) = example_paths();
+        for bad in [0.1, 0.24, 4.01, 8.0] {
+            let mut spec = load_example();
+            spec.segments[0].speed = bad;
+            let v = spec.validate(&media_dir);
+            assert!(!v.is_ok(), "speed {bad} harus ditolak");
+            assert!(
+                v.errors.iter().any(|e| e.contains("speed")),
+                "speed {bad}: error harus menyebut speed, dapat {:?}",
+                v.errors
+            );
+        }
+        for ok in [0.25, 0.5, 1.0, 2.0, 4.0] {
+            let mut spec = load_example();
+            // S1 window 7.53 dtk menutupi scene 7.5333 dtk hanya bila
+            // speed <= ~1.0 — untuk speed > 1 pakai segmen yang
+            // clip_window-nya diperpanjang supaya yang diuji HANYA rentang.
+            spec.segments[0].clip_window = [949.92, 949.92 + 7.5333 * ok];
+            spec.segments[0].speed = ok;
+            let v = spec.validate(&media_dir);
+            assert!(
+                v.is_ok(),
+                "speed {ok} harus diterima, error: {:?}",
+                v.errors
+            );
+        }
+    }
+
+    /// Speed 0.5 (kebutuhan Boss: slow-mo Freestyle v2) lolos validasi
+    /// dan tidak mengubah frames/total_frames/scene_global_start.
+    #[test]
+    fn speed_half_is_valid_and_keeps_timing() {
+        let mut spec = load_example();
+        spec.segments[0].speed = 0.5;
+        let media_dir = fixture_media_dir(&spec, "speed-half");
+        let v = spec.validate(&media_dir);
+        assert!(v.is_ok(), "speed 0.5 harus lolos, error: {:?}", v.errors);
+        assert_eq!(spec.total_frames, 1014);
+        assert_eq!(spec.segments[0].frames, 452);
+        assert!((spec.scene_global_start(1) - 422.0 / 60.0).abs() < EPS);
+    }
+
+    /// Speed terlalu cepat untuk clip_window-nya ditolak: gameplay akan
+    /// kosong di ekor segmen (fframes Clip habis sebelum scene selesai).
+    #[test]
+    fn speed_too_fast_for_clip_window_is_error() {
+        let mut spec = load_example();
+        spec.segments[0].speed = 2.0; // window 7.53 dtk -> cuma 3.77 dtk VOD
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(
+            v.errors
+                .iter()
+                .any(|e| e.contains("speed") && e.contains("clip_window")),
+            "error harus menyebut speed + clip_window, dapat {:?}",
+            v.errors
+        );
+    }
+
+    /// Loader menerima: tanpa `schema` (= v1), `schema: 1`, `schema: 2`.
+    #[test]
+    fn schema_v1_and_v2_load() {
+        let (spec_path, _) = example_paths();
+        let text = std::fs::read_to_string(&spec_path).unwrap();
+        // v1 implisit (asli) + v1 eksplisit + v2.
+        assert!(ClipSpec::load(&spec_path).is_ok());
+        let v1 = text.replacen(
+            "\"clip\":\"nyolong\"",
+            "\"schema\":1,\"clip\":\"nyolong\"",
+            1,
+        );
+        let s1 = ClipSpec::load_str(&v1, "v1").expect("schema 1 harus diterima");
+        assert_eq!(s1.schema, Some(1));
+        assert!(s1.segments.iter().all(|s| s.speed == 1.0));
+        let v2 = text.replacen(
+            "\"clip\":\"nyolong\"",
+            "\"schema\":2,\"clip\":\"nyolong\"",
+            1,
+        );
+        let s2 = ClipSpec::load_str(&v2, "v2").expect("schema 2 harus diterima");
+        assert_eq!(s2.schema, Some(2));
+        assert_eq!(SCHEMA_VERSION, 2);
+    }
+
+    /// Versi tak dikenal ditolak di load — dan pesannya menyebut
+    /// `clip migrate` sebagai jalan keluar.
+    #[test]
+    fn unknown_schema_version_is_rejected_with_migrate_hint() {
+        let (spec_path, _) = example_paths();
+        let text = std::fs::read_to_string(&spec_path).unwrap();
+        for bad in [0, 3, 99] {
+            let t = text.replacen(
+                "\"clip\":\"nyolong\"",
+                &format!("\"schema\":{bad},\"clip\":\"nyolong\""),
+                1,
+            );
+            let err = ClipSpec::load_str(&t, "bad").expect_err("harus ditolak");
+            assert!(
+                err.contains("migrate"),
+                "schema {bad}: pesan harus menyebut migrate, dapat: {err}"
+            );
+        }
     }
 }

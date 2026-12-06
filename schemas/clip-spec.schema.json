@@ -724,6 +724,12 @@
             }
           ]
         },
+        "speed": {
+          "default": 1.0,
+          "description": "Laju maju waktu-VOD GAMEPLAY di dalam segmen ini (slow-mo /\nfast-forward), 0.25..=4.0, default 1.0 (tidak ada di spec v1 =\n1.0). 0.5 = setengah kecepatan: gameplay hanya menempuh\n`clip_window × speed` detik VOD selama segmen — sisanya \"tertinggal\"\ndari voice, BY DESIGN (preseden: Criminal Date v4 Remotion —\nslow-mo gameplay-only, gameplay ketinggalan voice ~1,5 dtk setelah\nzona, Boss terima).\n\nYang TIDAK berubah: `frames`, `total_frames`, `scene_global_start`,\n`voice_window` — durasi klip tetap; yang berubah hanya berapa detik\nVOD yang dicakup gambar gameplay. Facecam TIDAK ikut (selalu 1×),\nvoice/audio/caption/SFX/BGM tetap 1× (tidak di-stretch).\nWiring: `components::SegmentScene::new` — `.speed()` HANYA pada\nClip gameplay.\n\nBatas bawah implisit: `clip_window / speed` harus masih menutupi\ndurasi scene (divalidasi — bila tidak, ekor segmen gameplay-nya\nkosong karena fframes `Clip::source_seconds` mengembalikan None\nmelewati akhir klip).",
+          "format": "double",
+          "type": "number"
+        },
         "vod_window_start": {
           "description": "Detik VOD pada voice_window[0] (dipakai hitung offset voice track).",
           "format": "double",
@@ -1144,7 +1150,7 @@
     },
     "schema": {
       "default": null,
-      "description": "Versi skema clip.json (roadmap §6 — kebijakan versioning di\n`schemas/README.md`). `None` (field tidak ada) = v1 — semua spec\nproduksi saat ini. Loader saat ini TIDAK menolak versi tak dikenal\n(penolakan + `clip migrate` = pekerjaan terpisah); field ini hanya\ndicatat + divalidasi JSON Schema.",
+      "description": "Versi skema clip.json (roadmap §6 — kebijakan versioning di\n`schemas/README.md`). `None` (field tidak ada) = v1 — semua spec\nproduksi saat ini. Versi yang dikenal loader ini: tidak ada (= v1),\n1, 2 (`SCHEMA_VERSION`). Versi lain DITOLAK di load dengan pesan\nyang menyebut `clip migrate` — jangan render spec dari masa depan\ndengan builder yang tidak paham field barunya.",
       "format": "uint32",
       "minimum": 0,
       "type": [

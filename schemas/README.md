@@ -52,10 +52,12 @@ Contoh (roadmap §6):
 ```
 
 - **`schema` (integer, opsional):** versi FORMAT file spec itu.
-  **Versi saat ini = 1** untuk clip, gates-spec, dan thumbnail
-  (konstanta `clipvid_spec::SCHEMA_VERSION`). **Spec tanpa field `schema`
-  dianggap v1** — semua spec produksi saat ini (Nyolong, Nenek, dst.)
-  tidak punya field ini dan tetap valid.
+  **Versi saat ini = 2** untuk clip (konstanta `clipvid_spec::SCHEMA_VERSION`);
+  gates-spec dan thumbnail masih v1.
+  **Spec tanpa field `schema` dianggap v1** — semua spec produksi saat ini
+  (Nyolong, Nenek, dst.) tidak punya field ini dan tetap valid.
+  v2 hanya menambah `SegmentSpec.speed` (opsional, default 1.0) — spec v1
+  me-render identik dengan hasil migrasinya.
 - **`$schema` (string, opsional):** URI skema JSON file itu — dipakai
   editor untuk autocomplete; loader mengabaikannya. Isinya boleh path
   relatif (`../../schemas/clip-spec.schema.json`) atau `$id` kanonis di atas.
@@ -76,19 +78,28 @@ Satu integer saja (tidak ada minor/patch terpisah): setiap bump berarti
 kompatibel yang tetap perlu dibedakan, tambah field `schema_minor` —
 jangan menafsir ulang arti integer ini.
 
-## Yang terjadi bila versi tak dikenal — STATUS: DIDOKUMENTASIKAN, BELUM DIIMPLEMENTASIKAN
+## Yang terjadi bila versi tak dikenal — STATUS: DIIMPLEMENTASIKAN (schema v2, 7 Des 2026)
 
-**Loader saat ini MENGABAIKAN `schema`** (menerima nilai apa pun, termasuk
-tidak ada = v1). Ini sengaja: penolakan loader + perintah
-`clip migrate` adalah pekerjaan terpisah (slow-mo, roadmap §9.7) dan
-**TIDAK** diimplementasikan di sini. Sampai pekerjaan itu selesai:
+**Loader MENOLAK `schema` yang tidak dikenal** (bukan 1, 2, atau tidak ada)
+dengan pesan yang menyebut `clip migrate` — jangan render spec dari masa
+depan dengan builder yang tidak paham field barunya.
 
-- Jangan andalkan loader untuk menolak spec versi baru/lama.
-- Bila `schema` > versi yang dikenal builder ini, perlakukan spec sebagai
-  **belum terverifikasi** — jangan render untuk produksi sebelum diperiksa
-  manual (field baru bisa membawa arti yang builder lama tidak pahami).
-- `clip migrate` nanti: baca versi lama → hasilkan versi baru → tampilkan
-  diff → tidak menimpa tanpa konfirmasi → output render tetap sama.
+`clip migrate <clip.json>` (roadmap §9.7):
+
+```bash
+clip migrate clip.json          # tampilkan diff, minta konfirmasi y/N
+clip migrate clip.json --force  # tulis tanpa prompt (untuk skrip)
+```
+
+- Membaca versi lama (tidak ada = v1, atau 1) → menghasilkan v2
+  (stamp `schema: 2`, `$schema` kanonis
+  `https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/clip-spec.schema.json`).
+- Menampilkan diff tingkat field sebelum menulis; TIDAK menimpa tanpa
+  konfirmasi (`--force` atau jawab `y`).
+- File yang sudah v2 dilaporkan tanpa perubahan; versi > 2 ditolak
+  (butuh builder yang lebih baru, bukan migrate mundur).
+- Output render tetap sama: file v1 tanpa `speed` ≡ hasil migrate v2
+  (`speed` default 1.0) — migrate aman untuk spec produksi.
 
 ## Batas schema — aturan semantik tetap di validator Rust
 
@@ -98,6 +109,11 @@ dan tetap diperiksa `ClipSpec::validate` / validator gates / thumbnail:
 
 - `end` < `start`, SFX di luar durasi, `voice_window` tumpang tindih,
   `total_frames` ≠ jumlah segmen + outro, file media tidak ada.
+- `segments[].speed` di luar 0.25..=4.0, atau terlalu cepat untuk
+  `clip_window`-nya (gameplay akan kosong di ekor segmen — semantik
+  slow-mo: hanya gameplay yang diperlambat, facecam/voice/caption tetap
+  1×, `frames`/`total_frames`/`scene_global_start` tidak berubah;
+  lihat doc-comment `SegmentSpec.speed` di `crates/clipvid-spec/src/spec.rs`).
 - VFX menutupi facecam/caption, `TODO_MEASURE` tersisa.
 - Konsistensi lintas-file (cek `tools/check_spec_consistency.py`).
 

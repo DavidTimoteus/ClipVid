@@ -540,7 +540,12 @@ impl<'a> SegmentScene<'a> {
         gameplay_clip_rect: [f64; 4],
     ) -> Self {
         Self {
-            gameplay: Clip::new(vod_file, spec.clip_window[0]..spec.clip_window[1]),
+            // Slow-mo v2: `.speed()` HANYA pada gameplay — facecam tetap
+            // 1× (lihat `SegmentSpec.speed`: frames/total_frames/voice
+            // tetap; gameplay menempuh clip_window × speed detik VOD).
+            // Audio/caption/SFX/BGM tidak di sini (tetap 1×).
+            gameplay: Clip::new(vod_file, spec.clip_window[0]..spec.clip_window[1])
+                .speed(spec.speed as f32),
             facecam: Clip::new(vod_file, spec.clip_window[0]..spec.clip_window[1]),
             frames: spec.frames,
             fade_in: spec.fade_in,
@@ -885,5 +890,58 @@ pub fn gold_flash_opacity(flash: &GoldFlashSpec, g: usize) -> f64 {
         flash.peak
             * (1.0
                 - (g - flash.frame - flash.rise_frames) as f64 / flash.fall_frames as f64)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::spec::{ClipSpec, load_captions_file};
+
+    /// Wiring slow-mo v2: `.speed()` hanya pada Clip gameplay, facecam
+    /// tetap 1×. Dibuktikan lewat field `speed` fframes `Clip` (pub) —
+    /// bukan lewat render (render butuh VOD + RAM, lihat preflight).
+    #[test]
+    fn segment_scene_wires_speed_to_gameplay_only() {
+        let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../clipvid-spec/examples/nyolong");
+        let spec = ClipSpec::load(&base.join("clip.json")).unwrap();
+        let cues = load_captions_file(&base.join("media").join(&spec.captions.file)).unwrap();
+        let mut seg = spec.segments[0].clone();
+        seg.speed = 0.5;
+        let scene = SegmentScene::new(
+            &seg,
+            spec.vod.as_str(),
+            &cues,
+            0.0,
+            "url(#grade-0)".to_string(),
+            spec.gameplay.display,
+            spec.facecam.display,
+            spec.gameplay.clip_rect,
+        );
+        assert!((scene.gameplay.speed - 0.5).abs() < f32::EPSILON);
+        assert!((scene.facecam.speed - 1.0).abs() < f32::EPSILON);
+        // frames/total/scene-start tidak berubah oleh speed.
+        assert_eq!(scene.frames, 452);
+    }
+
+    #[test]
+    fn segment_scene_default_speed_is_1() {
+        let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../clipvid-spec/examples/nyolong");
+        let spec = ClipSpec::load(&base.join("clip.json")).unwrap();
+        let cues = load_captions_file(&base.join("media").join(&spec.captions.file)).unwrap();
+        let scene = SegmentScene::new(
+            &spec.segments[0],
+            spec.vod.as_str(),
+            &cues,
+            0.0,
+            "url(#grade-0)".to_string(),
+            spec.gameplay.display,
+            spec.facecam.display,
+            spec.gameplay.clip_rect,
+        );
+        assert!((scene.gameplay.speed - 1.0).abs() < f32::EPSILON);
+        assert!((scene.facecam.speed - 1.0).abs() < f32::EPSILON);
     }
 }

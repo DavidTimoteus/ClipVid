@@ -8,12 +8,13 @@
 //! clip gates --spec <gates-spec.json> [--out <dir>] [--gates G1,G2]
 //! clip gates --spec <gates-spec.json> --gates-native G6,G3,G10,G8,G6b,G9
 //! clip thumbnail --spec <thumbnail.json>
+//! clip migrate <clip.json> [--force]
 //! clip --spec examples/nyolong/clip.json <perintah fframes>
 //! ```
 //! Perintah fframes: `render [RANGE] [-o out.mp4]`, `frame`, `strip`,
 //! `inspect`, `audio analyze`, `timeline` (lihat `clip --help`).
 //!
-//! `gates` / `thumbnail` HARUS jadi argumen pertama; bila bukan, perintah
+//! `gates` / `thumbnail` / `migrate` HARUS jadi argumen pertama; bila bukan, perintah
 //! diteruskan ke `clipvid::run_cli()` seperti template Fase 3 (perilaku
 //! render tidak berubah).
 //!
@@ -31,6 +32,7 @@ fn main() -> ExitCode {
     let (cmd_name, code) = match command {
         "gates" => ("gates", clipvid_cli::wrapper::run_gates(&args[2..])),
         "thumbnail" => ("thumbnail", clipvid_cli::wrapper::run_thumbnail(&args[2..])),
+        "migrate" => ("migrate", clipvid_cli::wrapper::run_migrate(&args[2..])),
         // Jalur fframes: subcommand bisa sesudah --spec (mis. `clip --spec
         // X render ...`), jadi cari token subcommand yang dikenal untuk
         // nama laporan; default "render" bila tidak ada.
