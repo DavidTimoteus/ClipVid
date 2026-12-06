@@ -399,6 +399,7 @@ version = "0.6.0"
 dependencies = [
  "clipvid-spec",
  "fframes",
+ "image 0.25.10",
  "serde",
  "serde_json",
 ]
@@ -826,7 +827,7 @@ dependencies = [
 [[package]]
 name = "fframes"
 version = "1.4.2"
-source = "git+https://github.com/DavidTimoteus/fframes?rev=8a151fc9bcc9f26a61c642f394f5f8d7b5734148#8a151fc9bcc9f26a61c642f394f5f8d7b5734148"
+source = "git+https://github.com/DavidTimoteus/fframes?rev=31946bc87f2a1200ad82a11817570d4ca9074723#31946bc87f2a1200ad82a11817570d4ca9074723"
 dependencies = [
  "clap",
  "colored",
@@ -856,12 +857,13 @@ dependencies = [
  "usvgr",
  "uuid",
  "wasm-bindgen",
+ "yuvutils-rs",
 ]
 
 [[package]]
 name = "fframes-media"
 version = "1.4.2"
-source = "git+https://github.com/DavidTimoteus/fframes?rev=8a151fc9bcc9f26a61c642f394f5f8d7b5734148#8a151fc9bcc9f26a61c642f394f5f8d7b5734148"
+source = "git+https://github.com/DavidTimoteus/fframes?rev=31946bc87f2a1200ad82a11817570d4ca9074723#31946bc87f2a1200ad82a11817570d4ca9074723"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",
@@ -881,7 +883,7 @@ dependencies = [
 [[package]]
 name = "fframes-media-dir-macro"
 version = "1.4.2"
-source = "git+https://github.com/DavidTimoteus/fframes?rev=8a151fc9bcc9f26a61c642f394f5f8d7b5734148#8a151fc9bcc9f26a61c642f394f5f8d7b5734148"
+source = "git+https://github.com/DavidTimoteus/fframes?rev=31946bc87f2a1200ad82a11817570d4ca9074723#31946bc87f2a1200ad82a11817570d4ca9074723"
 dependencies = [
  "base64 0.22.1",
  "bytemuck",
@@ -2818,7 +2820,7 @@ dependencies = [
 [[package]]
 name = "svgr-macro"
 version = "1.4.2"
-source = "git+https://github.com/DavidTimoteus/fframes?rev=8a151fc9bcc9f26a61c642f394f5f8d7b5734148#8a151fc9bcc9f26a61c642f394f5f8d7b5734148"
+source = "git+https://github.com/DavidTimoteus/fframes?rev=31946bc87f2a1200ad82a11817570d4ca9074723#31946bc87f2a1200ad82a11817570d4ca9074723"
 dependencies = [
  "lazy_static",
  "proc-macro-crate",
@@ -3489,7 +3491,7 @@ dependencies = [
 [[package]]
 name = "webvtt-parser"
 version = "1.4.2"
-source = "git+https://github.com/DavidTimoteus/fframes?rev=8a151fc9bcc9f26a61c642f394f5f8d7b5734148#8a151fc9bcc9f26a61c642f394f5f8d7b5734148"
+source = "git+https://github.com/DavidTimoteus/fframes?rev=31946bc87f2a1200ad82a11817570d4ca9074723#31946bc87f2a1200ad82a11817570d4ca9074723"
 dependencies = [
  "nom",
  "nom_locate",
@@ -3762,6 +3764,15 @@ dependencies = [
  "quote",
  "syn 2.0.114",
  "synstructure",
+]
+
+[[package]]
+name = "yuvutils-rs"
+version = "0.8.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "5b699b6503cd14c70b258eaffedd7ada5a781ea23206eeb9066736b99ba37af1"
+dependencies = [
+ "num-traits",
 ]
 
 [[package]]
