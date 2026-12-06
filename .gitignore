@@ -1,10 +1,35 @@
-# Assets + outputs that stay local (see README.md)
-*.webm
-*.mp4
-*.ttf
-*.png
+# Build artefacts
+target/
+**/target/
+
+# Outputs + kerja lokal
 out/
 work/
+frames-cache/
 .hyperframes/
 node_modules/
-frames-cache/
+
+# Media + model (tidak di repo)
+*.webm
+*.mp4
+*.mov
+*.onnx
+*.pth
+*.pt
+*.safetensors
+
+# Aset gambar — kecuali fixture/golden test
+*.png
+!tests/fixtures/**/*.png
+!tests/golden/**/*.png
+**/watermark_*.png
+**/grain.png
+
+# Font lokal
+**/media/*.ttf
+
+# Rahasia
+.env
+*.pat
+*token*
+*.pem
