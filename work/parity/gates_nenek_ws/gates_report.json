@@ -1,0 +1,493 @@
+{
+  "clip": "Nenek-Nenek Horor v2 5e (L1 Bt709 + L2 48kHz) — rebuild caption-fix v2 + patch fase5e/src/lib.rs",
+  "elapsed_s": 30.0,
+  "gates_pass": 11,
+  "gates_total": 11,
+  "render": "/home/hatch/workspace/motion-klip/super-engine-rust/fase5e/out/nenek_horor_v2_5e.mp4",
+  "render_md5": "e9df84bf66e8c0dda8d82a39f9b2377f",
+  "results": [
+    {
+      "checks": [
+        {
+          "decomp_baseline": 0.0327,
+          "decomp_env_r": 0.962,
+          "decomp_peak": 0.1632,
+          "decomp_peak_baseline": 4.99,
+          "name": "dun_dun",
+          "ok": true,
+          "start_frame": 243,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.34,
+          "template_r_v5": null,
+          "via": "template+decomp"
+        }
+      ],
+      "elapsed_s": 0.2,
+      "evidence": {
+        "decomp_gain_raw_to_f1": 0.527,
+        "decomp_resid_dialog_rms": 0.0869,
+        "f1_dialog_rms": 0.2139
+      },
+      "id": "G1",
+      "name": "SFX sync",
+      "notes": [
+        "Template langsung gagal untuk SFX yang tenggelam di bawah dialog+BGM (scratch, Faaah) — itu keterbatasan metode, bukan cacat render; dekomposisi adalah buktinya."
+      ],
+      "status": "PASS",
+      "summary": "1/1 SFX terbukti di frame yang benar"
+    },
+    {
+      "checks": [
+        {
+          "name": "BGM presence bgm_detective 0-20.3s",
+          "ok": null,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.536
+        },
+        {
+          "gap_rms": 0.0886,
+          "name": "Ducking langsung (mix, gap/voice) — informatif",
+          "note": "dialog mendominasi pita di jendela voice; bukan penentu",
+          "ok": null,
+          "ratio": 1.5,
+          "voice_rms": 0.0589
+        },
+        {
+          "gap_rms": 0.0803,
+          "name": "Ducking diff (BGM-band, gap/voice)",
+          "ok": true,
+          "ratio": 3.11,
+          "voice_rms": 0.0258
+        },
+        {
+          "mean_gain_gap": 0.322,
+          "mean_gain_voice": 0.1,
+          "name": "Ducking dinamis (gain/0,5 dtk, gap/voice)",
+          "ok": true,
+          "ratio": 3.2,
+          "target": 1.15
+        }
+      ],
+      "elapsed_s": 0.4,
+      "evidence": {
+        "scheming_gain_stable": "lihat gain/0,5 dtk di checks"
+      },
+      "id": "G2",
+      "name": "BGM presence + ducking",
+      "notes": [
+        "Covert template r~0,01 di F1 MAUPUN v5 — korelasi langsung tenggelam oleh voice; bukti presence Covert adalah dekomposisi + ducking, bukan r."
+      ],
+      "status": "PASS",
+      "summary": "ducking dinamis 3.20x (target >1.15x)"
+    },
+    {
+      "checks": [
+        {
+          "name": "Integrated loudness (ebur128)",
+          "ok": true,
+          "target": -14.0,
+          "tol": 0.5,
+          "value_lufs": -14.0
+        },
+        {
+          "max": -1.0,
+          "name": "True peak (loudnorm input_tp)",
+          "ok": true,
+          "value_dbtp": -3.22
+        },
+        {
+          "name": "Loudness range (ebur128)",
+          "ok": null,
+          "value_lu": 15.3
+        },
+        {
+          "input_i": -14.01,
+          "input_lra": 11.7,
+          "input_tp": -3.22,
+          "name": "loudnorm single-pass (bukti silang)",
+          "ok": null,
+          "target_offset": 0.94
+        }
+      ],
+      "elapsed_s": 10.7,
+      "evidence": {
+        "ebur128": {
+          "integrated": -14.0,
+          "lra": 15.3
+        },
+        "loudnorm_single_pass": {
+          "input_i": -14.01,
+          "input_lra": 11.7,
+          "input_tp": -3.22,
+          "target_offset": 0.94
+        }
+      },
+      "id": "G3",
+      "name": "Loudnorm",
+      "notes": [
+        "Kalibrasi master gain fframes tidak 1:1 (limiter -1 dBFS memangkas ~1,9 dB di gain 0) — selisih 0,3 LU dari target masih di dalam toleransi, tidak dikejar."
+      ],
+      "status": "PASS",
+      "summary": "ebur128 -14.0 LUFS, TP -3.22 dBTP (target -14.0 ±0.5, TP ≤ -1.0)"
+    },
+    {
+      "checks": [
+        {
+          "min": 0.9,
+          "name": "Korelasi broadband dialog @ lag 0 (F1-vs-RAW)",
+          "ok": true,
+          "r": 0.914
+        }
+      ],
+      "elapsed_s": 0.0,
+      "evidence": {},
+      "id": "G4",
+      "name": "Dominance + A/V offset",
+      "notes": [
+        "xcorr SELURUH klip -5,1 ms adalah artefak (outro + beda mix), BUKAN offset A/V — yang menentukan adalah korelasi dialog @ lag 0."
+      ],
+      "status": "PASS",
+      "summary": "1/1 cek penentu lolos"
+    },
+    {
+      "checks": [
+        {
+          "count": 30,
+          "min_count": 23,
+          "name": "kata dalam toleransi",
+          "ok": true,
+          "total": 48
+        }
+      ],
+      "elapsed_s": 0.0,
+      "evidence": {
+        "flags": [
+          {
+            "delta_frames": 6,
+            "word": "dikirim"
+          },
+          {
+            "delta_frames": 4,
+            "word": "tolong"
+          },
+          {
+            "delta_frames": -4,
+            "word": "dikirim."
+          },
+          {
+            "delta_frames": 4,
+            "word": "Ini,"
+          },
+          {
+            "delta_frames": 5,
+            "word": "Anjir."
+          },
+          {
+            "delta_frames": 4,
+            "word": "Anjir,"
+          },
+          {
+            "delta_frames": 6,
+            "word": "bet"
+          },
+          {
+            "delta_frames": 4,
+            "word": "itu."
+          },
+          {
+            "delta_frames": 4,
+            "word": "nenek-nenek"
+          },
+          {
+            "delta_frames": 5,
+            "word": "di"
+          },
+          {
+            "delta_frames": -6,
+            "word": "Seram."
+          },
+          {
+            "delta_frames": 6,
+            "word": "Seram."
+          },
+          {
+            "delta_frames": 4,
+            "word": "Seram."
+          },
+          {
+            "delta_frames": -6,
+            "word": "Seram."
+          },
+          {
+            "delta_frames": -5,
+            "word": "nenek,"
+          },
+          {
+            "delta_frames": 4,
+            "word": "Enggak,"
+          },
+          {
+            "delta_frames": -6,
+            "word": "ya?"
+          },
+          {
+            "delta_frames": 6,
+            "word": "gua"
+          }
+        ]
+      },
+      "id": "G5",
+      "name": "Word audit",
+      "notes": [
+        "Flag yang tersisa sejenis artefak metode (kata tengah kalimat, serangan lembut) — sama polanya di v5."
+      ],
+      "status": "PASS",
+      "summary": "30/48 kata dalam ±3f (band v5: 23/48)"
+    },
+    {
+      "checks": [
+        {
+          "count": 0,
+          "name": "segmen hitam",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 5.6,
+      "evidence": {
+        "black_segments": []
+      },
+      "id": "G6",
+      "name": "CUT COUNT",
+      "notes": [
+        "blackdetect=d=0.1 default + -an (pic_th BUKAN ambang piksel — pelajaran 1 Des)."
+      ],
+      "status": "PASS",
+      "summary": "0 segmen hitam (blackdetect default)"
+    },
+    {
+      "checks": [],
+      "elapsed_s": 0.0,
+      "evidence": {
+        "boundaries": [],
+        "half_window": 30,
+        "worst_frame": {
+          "boundary": null,
+          "frame": null,
+          "full": 255.0,
+          "game": 255.0
+        }
+      },
+      "id": "G6b",
+      "name": "Regresi lubang-hitam (dissolve)",
+      "notes": [
+        "Ambang absolut (bukan relatif): dissolve benar antara dua scene terang tidak pernah menghasilkan frame hampir-hitam."
+      ],
+      "status": "PASS",
+      "summary": "tidak ada frame hitam di jendela dissolve"
+    },
+    {
+      "checks": [
+        {
+          "name": "clip 251 (VOD 1986.68)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": null,
+          "vs_ref_r": null,
+          "vs_vod_mean_diff": 2.0,
+          "vs_vod_r": 0.996
+        },
+        {
+          "name": "clip 700 (VOD 1994.17)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": null,
+          "vs_ref_r": null,
+          "vs_vod_mean_diff": 1.86,
+          "vs_vod_r": 0.997
+        },
+        {
+          "name": "clip 1150 (VOD 2001.67)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": null,
+          "vs_ref_r": null,
+          "vs_vod_mean_diff": 2.07,
+          "vs_vod_r": 0.997
+        }
+      ],
+      "elapsed_s": 0.3,
+      "evidence": {},
+      "id": "G7",
+      "name": "Frame identity",
+      "notes": [
+        "Probe HARUS menghindari area sticker/overlay, atau pakai F1-vs-referensi sebagai penengah (pelajaran §6.3 Fase 1: probe clip 700 tertutup 3 sticker)."
+      ],
+      "status": "PASS",
+      "summary": "3/3 probe lolos (max mean|diff| 12)"
+    },
+    {
+      "checks": [
+        {
+          "min": 0.05,
+          "name": "sticker (700,1500) pop 251",
+          "ok": true,
+          "red_frac": 0.162
+        }
+      ],
+      "elapsed_s": 0.0,
+      "evidence": {},
+      "id": "G8",
+      "name": "VFX presence",
+      "notes": [],
+      "status": "PASS",
+      "summary": "1/1 cek VFX lolos"
+    },
+    {
+      "checks": [
+        {
+          "full_luma": 117.7,
+          "gameplay_crop_luma": 140.0,
+          "name": "frame 30",
+          "ok": true
+        },
+        {
+          "full_luma": 106.7,
+          "gameplay_crop_luma": 63.2,
+          "name": "frame 251",
+          "ok": true
+        },
+        {
+          "full_luma": 109.7,
+          "gameplay_crop_luma": 64.8,
+          "name": "frame 260",
+          "ok": true
+        },
+        {
+          "full_luma": 121.1,
+          "gameplay_crop_luma": 73.1,
+          "name": "frame 437",
+          "ok": true
+        },
+        {
+          "full_luma": 123.5,
+          "gameplay_crop_luma": 74.5,
+          "name": "frame 500",
+          "ok": true
+        },
+        {
+          "full_luma": 123.6,
+          "gameplay_crop_luma": 74.4,
+          "name": "frame 600",
+          "ok": true
+        },
+        {
+          "full_luma": 123.1,
+          "gameplay_crop_luma": 74.2,
+          "name": "frame 700",
+          "ok": true
+        },
+        {
+          "full_luma": 102.9,
+          "gameplay_crop_luma": 80.9,
+          "name": "frame 950",
+          "ok": true
+        },
+        {
+          "full_luma": 93.0,
+          "gameplay_crop_luma": 57.6,
+          "name": "frame 1000",
+          "ok": true
+        },
+        {
+          "full_luma": 81.5,
+          "gameplay_crop_luma": 66.0,
+          "name": "frame 1150",
+          "ok": true
+        },
+        {
+          "full_luma": 80.0,
+          "gameplay_crop_luma": 59.1,
+          "name": "frame 1210",
+          "ok": true
+        },
+        {
+          "full_luma": 106.9,
+          "gameplay_crop_luma": 84.7,
+          "name": "frame 1300",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 2.2,
+      "evidence": {
+        "contact_sheet": "work/parity/gates_nenek_ws/frames/eye_contact_sheet.jpg",
+        "eye_check_human_required": true,
+        "frames": [
+          "work/parity/gates_nenek_ws/frames/all_0001.png",
+          "work/parity/gates_nenek_ws/frames/all_0002.png",
+          "work/parity/gates_nenek_ws/frames/all_0003.png",
+          "work/parity/gates_nenek_ws/frames/all_0005.png",
+          "work/parity/gates_nenek_ws/frames/all_0006.png",
+          "work/parity/gates_nenek_ws/frames/all_0007.png",
+          "work/parity/gates_nenek_ws/frames/all_0008.png",
+          "work/parity/gates_nenek_ws/frames/all_0009.png",
+          "work/parity/gates_nenek_ws/frames/all_0010.png",
+          "work/parity/gates_nenek_ws/frames/all_0011.png",
+          "work/parity/gates_nenek_ws/frames/all_0012.png",
+          "work/parity/gates_nenek_ws/frames/all_0014.png"
+        ]
+      },
+      "id": "G9",
+      "name": "Eye-check (probe otomatis + daftar mata)",
+      "notes": [
+        "Probe angka TIDAK menggantikan mata: lubang hitam Fase 1 ketemu justru karena mata melihat f500 — probe ini hanya jaring pengaman pertama."
+      ],
+      "status": "PASS",
+      "summary": "12/12 frame lolos probe angka; mata manusia tetap wajib melihat contact sheet"
+    },
+    {
+      "checks": [
+        {
+          "expected": "TIDAK ADA",
+          "name": "frame 1150",
+          "ok": true,
+          "outro_blue_frac": 0.0
+        },
+        {
+          "expected": "TIDAK ADA",
+          "name": "frame 1210",
+          "ok": true,
+          "outro_blue_frac": 0.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 1260",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 1350",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 1440",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        }
+      ],
+      "elapsed_s": 0.2,
+      "evidence": {},
+      "id": "G10",
+      "name": "Outro residue",
+      "notes": [
+        "Frame 780 TIDAK dicek — outro fade-in dari hitam (v5 f780 juga 0,000)."
+      ],
+      "status": "PASS",
+      "summary": "5/5 frame outro benar"
+    }
+  ],
+  "spec": "/home/hatch/workspace/motion-klip/super-engine-rust/fase5e/nenek_v2_5e.json",
+  "verdict": "PASS"
+}

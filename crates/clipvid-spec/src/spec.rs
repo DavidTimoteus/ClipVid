@@ -1,0 +1,1255 @@
+//! Format spec klip ClipVid v1 — diputuskan Fase 3 (lihat LAPORAN_FASE3.md §1).
+//!
+//! Satu klip = satu file `clip.json` (data, bukan kode) yang di-parse ke
+//! `ClipSpec` bertipe + divalidasi di load. Alasan singkat: agen klip menulis
+//! data, bukan Rust (klip baru = salin clip.json + isi angka, tanpa recompile
+//! untuk tiap ubah angka); validasi gagal di load dengan nama field-nya
+//! (PRD FR-01); format yang sama dengan spec audit JSON Fase 2 + word-track
+//! JSON fframes (satu format data untuk render + audit).
+//!
+//! Aturan keras format ini:
+//! - TIDAK ADA angka yang ditebak: frame impact, window VOD, dan word timing
+//!   harus berasal dari pengukuran (VTT asli / frame render).
+//! - `deny_unknown_fields`: field yang salah ketik DITOLAK di load, bukan
+//!   diam-diam diabaikan.
+//! - Validasi bersifat struktural (file ada, rentang masuk akal, tidak
+//!   tumpang tindih). Kebijakan campaign (mis. kanvas HARUS 1080x1920)
+//!   ditegakkan oleh skill + gerbang, bukan validator — supaya builder tetap
+//!   bisa dipakai untuk eksperimen ukuran lain bila Boss memerintahkan.
+
+use serde::Deserialize;
+use std::path::{Path, PathBuf};
+
+// ---------- konstanta desain (PRD FR-02: dissolve 0,5 dtk) ----------
+
+/// Durasi cross-dissolve antar-segmen, detik. `Overlap::Previous(0.5)`.
+pub const DISSOLVE_SEC: f64 = 0.5;
+
+/// Toleransi perbandingan float untuk nilai yang dibulatkan ke 4 desimal
+/// (semua waktu di spec ditulis dari frame/60 yang dibulatkan).
+const EPS: f64 = 1e-3;
+
+// ---------- spec ----------
+
+/// Satu klip penuh. Field `_comment` / `note` diabaikan builder (untuk
+/// catatan manusia di JSON, karena JSON tidak punya komentar).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ClipSpec {
+    /// Slug klip, mis. "nyolong". Dipakai nama output default + run report.
+    pub clip: String,
+    /// Judul YouTube (metadata — TIDAK di-render ke video).
+    pub title: String,
+    pub fps: u32,
+    pub width: u32,
+    pub height: u32,
+    /// Jumlah frame total = sum(segmen) + outro.frames.
+    pub total_frames: usize,
+    /// File VOD tunggal (video+audio, metode Moni), basename di media dir.
+    pub vod: String,
+    pub facecam: FacecamSpec,
+    pub gameplay: GameplaySpec,
+    pub segments: Vec<SegmentSpec>,
+    pub captions: CaptionsSpec,
+    #[serde(default)]
+    pub bgm: Vec<BgmSpec>,
+    #[serde(default)]
+    pub sfx: Vec<SfxSpec>,
+    pub vfx: VfxSpec,
+    pub watermark: OverlaySpec,
+    pub banner: BannerSpec,
+    pub grain: GrainSpec,
+    pub torn_cut: TornCutSpec,
+    pub vignette: VignetteSpec,
+    pub outro: OutroSpec,
+    /// Trim master gain (dB) — dikalibrasi dari `audio analyze` + ebur128
+    /// independen (bukan per-track normalize_lufs — PRD FR-05).
+    pub master_gain_db: f32,
+    #[serde(rename = "_comment", default)]
+    pub comment: Option<String>,
+}
+
+/// Facecam PiP: crop dari VOD asli + posisi tampil + clip rect.
+/// `crop` bersifat dokumentasi (angka otoritatif = `display`, yang dihitung
+/// dari crop + skala di RENCANA klip); builder memakai `display` + `clip_rect`.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FacecamSpec {
+    /// [x, y, w, h] kotak webcam dalam piksel VOD, mis. [1560, 820, 360, 180].
+    pub crop: [f64; 4],
+    /// [x, y, w, h] gambar facecam di kanvas (koordinat ABSOLUT).
+    pub display: [f64; 4],
+    /// [x, y, w, h] clip-path kanvas facecam, mis. [0, 0, 1080, 540].
+    pub clip_rect: [f64; 4],
+}
+
+/// Gameplay utama (cover-fit). Sama seperti facecam: `display` + `clip_rect`
+/// yang dipakai builder; `crop` dokumentasi.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GameplaySpec {
+    /// [x, y, w, h] crop gameplay dalam piksel VOD, mis. [350, 0, 845, 1080].
+    pub crop: [f64; 4],
+    /// [x, y, w, h] gambar gameplay di kanvas (koordinat ABSOLUT).
+    pub display: [f64; 4],
+    /// [x, y, w, h] clip-path kanvas gameplay, mis. [0, 540, 1080, 1380].
+    pub clip_rect: [f64; 4],
+}
+
+/// Satu segmen (scene). `scene_global_start` TIDAK disimpan — dihitung
+/// builder dari frame kumulatif (dikurangi 30f bila fade_in, karena
+/// `Overlap::Previous(0.5)` memperpanjang scene — LAPORAN_FASE1 §6.3).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SegmentSpec {
+    pub name: String,
+    /// Durasi segmen dalam frame (nominal, tanpa pre-roll dissolve).
+    pub frames: usize,
+    /// [start, end] detik VOD yang dimainkan Clip (TERMASUK 0,5 dtk pre-roll
+    /// bila fade_in — jendela tayang + pre-roll).
+    pub clip_window: [f64; 2],
+    /// [start, end] detik global klip yang dicakup voice segmen ini.
+    pub voice_window: [f64; 2],
+    /// Detik VOD pada voice_window[0] (dipakai hitung offset voice track).
+    pub vod_window_start: f64,
+    pub grade: GradeSpec,
+    pub fade_in: bool,
+    pub fade_out: bool,
+    #[serde(default)]
+    pub push_in: Option<PushInSpec>,
+    #[serde(default)]
+    pub zoom_punch: Option<ZoomPunchSpec>,
+    #[serde(default)]
+    pub note: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GradeSpec {
+    pub sat: f64,
+    pub con: f64,
+    pub bri: f64,
+}
+
+/// Push-in gameplay linear (S1 Nyolong: 1.00 -> 1.05, origin absolut).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PushInSpec {
+    pub from: f64,
+    pub to: f64,
+    /// [x, y] titik origin absolut kanvas, mis. [540, 1230].
+    pub origin: [f64; 2],
+}
+
+/// Zoom-punch facecam (S3 Nyolong: snap 1.0 -> 1.12 di "Alhamdulillah").
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ZoomPunchSpec {
+    pub scale: f64,
+    /// Detik scene-local snap dimulai, mis. 1.1.
+    pub snap_at: f64,
+    /// Frame untuk snap (ease-out), mis. 6.
+    pub snap_frames: usize,
+    /// Detik scene-local hold berakhir / ramp-out dimulai, mis. 4.2833.
+    pub hold_until: f64,
+    /// Frame untuk ramp-out (ease-in-out), mis. 15.
+    pub release_frames: usize,
+    /// [x, y] titik origin absolut, mis. [345, 225] (pusat wajah facecam).
+    pub origin: [f64; 2],
+}
+
+/// Subtitle kata-per-kata (komponen fframes `Captions`, file JSON word-track
+/// dari VTT asli — timing TIDAK BOLEH difabrikasi).
+///
+/// Gaya v5 (standar Motion Klip, diukur dari frame render v5 Bugatti #12 —
+/// lihat `components::render_captions_v5`): italic sintetis (skewX 12°),
+/// kata hero 80px UPPERCASE saat aktif (emas gradasi + gloss), kata biasa
+/// 72px, gradasi emas di kata aktif / putih di kata settled, stroke hitam
+/// 6px (hero 7px) + depth, pop kata saat aktif, crossfade 5,4f ke settled.
+/// Field `hero_words` / `hero_size` / `italic_skew_deg` / `word_gap`
+/// mengaktifkan gaya itu; tanpa mereka (default) caption tetap gaya lama
+/// (tegak, 1 ukuran, fill datar) supaya spec lama tetap me-render sama.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaptionsSpec {
+    /// File word-track JSON di media dir, mis. "nyolong_words.captions.json".
+    pub file: String,
+    /// Family font (di-resolve by family name, mis. "Kanit" — BUKAN "Kanit Black").
+    pub font: String,
+    /// File font di media dir (dicek keberadaannya), mis. "Kanit-Black.ttf".
+    pub font_file: String,
+    pub size: usize,
+    pub weight: u16,
+    pub line_height: f64,
+    /// "Highlight" | "Karaoke" | "Reveal" | "Word" (default Reveal).
+    pub mode: CaptionMode,
+    /// "Global" | "Scene" (Motion Klip: Global — satu transkrip satu video).
+    pub clock: CaptionClock,
+    /// [x, y, w, h] rect caption di kanvas.
+    pub rect: [f64; 4],
+    /// Warna fill kata aktif / spoken (gaya LAMA — dipertahankan untuk
+    /// kompatibilitas; renderer v5 memakai gradasi emas/putih tetap, lihat
+    /// `components::V5_CAPTION_*`). Field ini tetap di-parse, tidak dipakai
+    /// menggambar bila gaya v5 aktif.
+    pub active: String,
+    pub spoken: String,
+    /// [warna, lebar] outline (gaya LAMA — renderer v5 memakai stroke
+    /// 6px/7px tetap; field ini tetap di-parse).
+    pub outline: (String, f64),
+    /// Kata hero v5 — cocok persis dengan `text` di word-track (termasuk
+    /// tanda baca, mis. "bug."), seperti `HERO` di `Bugatti12.tsx`.
+    /// Kata hero tampil 80px dan UPPERCASE saat aktif.
+    #[serde(default)]
+    pub hero_words: Vec<String>,
+    /// Ukuran font kata hero (v5: 80). None = `size` (tidak ada hero).
+    #[serde(default)]
+    pub hero_size: Option<usize>,
+    /// Sudut italic sintetis (skewX, derajat) — v5: 12, diukur dari frame
+    /// render v5 (shear-maximization atas "BUGATINYA" + "Bang,": 11,5–12°).
+    /// 0 = tegak (gaya lama).
+    #[serde(default)]
+    pub italic_skew_deg: f64,
+    /// Jarak antar-kata dalam px (v5: `margin-right: 30px`).
+    #[serde(default = "default_word_gap")]
+    pub word_gap: f64,
+}
+
+fn default_word_gap() -> f64 {
+    30.0
+}
+
+impl CaptionsSpec {
+    /// Ukuran font efektif kata hero (hero_size, atau size bila None).
+    pub fn effective_hero_size(&self) -> usize {
+        self.hero_size.unwrap_or(self.size)
+    }
+
+    /// Apakah teks kata ini hero (cocok persis — lihat `hero_words`).
+    pub fn is_hero(&self, text: &str) -> bool {
+        self.hero_words.iter().any(|h| h == text)
+    }
+
+    /// Apakah gaya caption v5 aktif (ada kata hero ATAU skew italic).
+    pub fn is_v5_style(&self) -> bool {
+        !self.hero_words.is_empty() || self.italic_skew_deg > 0.0
+    }
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+pub enum CaptionMode {
+    Highlight,
+    Karaoke,
+    Reveal,
+    Word,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+pub enum CaptionClock {
+    Global,
+    Scene,
+}
+
+/// Satu track BGM (bagian hook/setup/tarung).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BgmSpec {
+    pub file: String,
+    /// [start, end] detik global klip.
+    pub start: f64,
+    pub end: f64,
+    pub fade_in: f64,
+    #[serde(default)]
+    pub fade_out: f64,
+    pub duck: DuckSpec,
+}
+
+/// Ducking BGM. `depth` = `Ducking { depth_db }` (mis. -6 dB);
+/// `under_voice` = `duck_under_voice()` (-12 dB default fframes).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(tag = "type", deny_unknown_fields)]
+pub enum DuckSpec {
+    #[serde(rename = "none")]
+    None,
+    #[serde(rename = "under_voice")]
+    UnderVoice,
+    #[serde(rename = "depth")]
+    Depth { db: f32 },
+}
+
+/// Satu SFX pada frame impact (onset 1-2f LEBIH AWAL dari kontak visual —
+/// pelajaran Tawuran v2b/v2c: onset burst = kontak).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SfxSpec {
+    pub file: String,
+    /// Frame klip tempat SFX mulai (bukan detik — frame yang diukur).
+    pub frame: usize,
+    pub gain_db: f32,
+}
+
+/// Semua VFX overlay (data-driven; animasinya perilaku tetap builder).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VfxSpec {
+    /// Gaya bersama semua sticker (satu jenis sticker per klip).
+    pub sticker_style: StickerStyle,
+    #[serde(default)]
+    pub stickers: Vec<StickerSpec>,
+    #[serde(default)]
+    pub badge: Option<BadgeSpec>,
+    #[serde(default)]
+    pub cash_pop: Option<CashPopSpec>,
+    #[serde(default)]
+    pub gold_flash: Option<GoldFlashSpec>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StickerStyle {
+    pub w: f64,
+    pub h: f64,
+    pub font_size: f64,
+    pub text_color: String,
+    pub bg_color: String,
+    pub border_color: String,
+    pub border_width: f64,
+    /// [dx, dy] bayangan datar (tanpa blur — lambat di CPU).
+    pub shadow_offset: [f64; 2],
+    pub shadow_opacity: f64,
+    /// [dx, dy] offset teks dari sudut kiri-atas sticker.
+    pub text_offset: [f64; 2],
+    pub skew_deg: f64,
+    /// Frame animasi pop-in (back.out dari skala pop_from_scale).
+    pub pop_frames: usize,
+    pub pop_from_scale: f64,
+    pub back_out_s: f64,
+    pub corner_radius: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StickerSpec {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub rot_deg: f64,
+    pub pop_frame: usize,
+    /// Frame terakhir sticker tampil (eksklusif).
+    pub until_frame: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BadgeSpec {
+    pub text: String,
+    pub x: f64,
+    pub y: f64,
+    pub w: f64,
+    pub h: f64,
+    pub font_size: f64,
+    pub text_color: String,
+    pub bg_color: String,
+    pub bg_opacity: f64,
+    pub border_color: String,
+    pub border_width: f64,
+    pub rot_deg: f64,
+    /// [dx, dy] offset teks dari sudut kiri-atas badge.
+    pub text_offset: [f64; 2],
+    pub skew_deg: f64,
+    pub pop_frame: usize,
+    pub out_frame: usize,
+    /// Frame terakhir badge tampil (eksklusif).
+    pub until_frame: usize,
+    pub corner_radius: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CashPopSpec {
+    pub text: String,
+    /// [cx, cy] titik origin skala (pusat pop).
+    pub center: [f64; 2],
+    /// [x, y] posisi teks (text-anchor middle).
+    pub text_pos: [f64; 2],
+    pub font_size: f64,
+    pub fill: String,
+    pub stroke: String,
+    pub stroke_width: f64,
+    pub skew_deg: f64,
+    pub pop_frame: usize,
+    pub out_start_frame: usize,
+    pub out_end_frame: usize,
+}
+
+/// Flash emas radial di satu frame (mis. "Alhamdulillah" clip 568).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GoldFlashSpec {
+    pub frame: usize,
+    pub rise_frames: usize,
+    pub fall_frames: usize,
+    pub peak: f64,
+}
+
+/// Gambar overlay full-frame (watermark) pada rentang frame.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OverlaySpec {
+    pub file: String,
+    /// [start, end) frame tampil.
+    pub frames: [usize; 2],
+}
+
+/// Banner (watermark resmi) — gambar di satu strip horizontal.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BannerSpec {
+    pub file: String,
+    /// [start, end) frame tampil.
+    pub frames: [usize; 2],
+    pub y: f64,
+    pub height: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GrainSpec {
+    pub file: String,
+    pub opacity: f64,
+}
+
+/// Tepi torn-cut putih di bawah facecam (poligon jagged — titik-titik
+/// eksak disimpan sebagai data, bukan ditebak prosedural).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TornCutSpec {
+    /// Titik poligon "x,y x,y ..." (termasuk penutup bawah).
+    pub points: String,
+    /// Frame terakhir torn-cut tampil (eksklusif, = outro_start).
+    pub until_frame: usize,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct VignetteSpec {
+    pub cx: f64,
+    pub cy: f64,
+    pub r: f64,
+    /// Offset stop transparan (0..1), mis. 0.55.
+    pub transparent_until: f64,
+    /// Opasitas hitam maksimum di tepi, mis. 0.3.
+    pub max_opacity: f64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutroSpec {
+    pub file: String,
+    pub frames: usize,
+    /// [start, end] detik file outro yang dimainkan.
+    pub range: [f64; 2],
+}
+
+// ---------- word-track (captions file) ----------
+
+/// Isi file word-track JSON (`cues[]` dari VTT asli). Voice chunks untuk
+/// ducking DINAMIS diturunkan dari cue di sini — BUKAN di-hardcode di spec
+/// (terbukti: 11 cue Nyolong == 11 CHUNKS hardcode Fase 1, persis).
+#[derive(Debug, Clone, Deserialize)]
+pub struct CaptionsFile {
+    pub cues: Vec<Cue>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct Cue {
+    pub start: f64,
+    pub end: f64,
+    pub words: Vec<CueWord>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct CueWord {
+    pub text: String,
+    pub start: f64,
+    pub end: f64,
+}
+
+// ---------- hasil validasi ----------
+
+#[derive(Debug, Default)]
+pub struct Validation {
+    /// Error = spec TIDAK BOLEH di-render (gagal di load).
+    pub errors: Vec<String>,
+    /// Warning = mencurigakan tapi bukan blocker (dicetak, render lanjut).
+    pub warnings: Vec<String>,
+}
+
+impl Validation {
+    pub fn is_ok(&self) -> bool {
+        self.errors.is_empty()
+    }
+}
+
+// ---------- load + validate ----------
+
+impl ClipSpec {
+    /// Baca + parse clip.json. Error di sini = JSON tidak valid / field
+    /// tidak dikenal (deny_unknown_fields) / tipe salah — dengan pesan serde.
+    pub fn load(path: &Path) -> Result<Self, String> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| format!("baca spec {}: {e}", path.display()))?;
+        serde_json::from_str(&text)
+            .map_err(|e| format!("parse spec {}: {e}", path.display()))
+    }
+
+    /// Durasi total klip dalam detik.
+    pub fn total_seconds(&self) -> f64 {
+        self.total_frames as f64 / self.fps as f64
+    }
+
+    /// Detik global tempat scene ke-i mulai di video (durasi scene =
+    /// frames + 30f bila fade_in — Overlap::Previous memperpanjang scene).
+    /// S1 = 0; S2 Nyolong = (452-30)/60 = 7.0333; S3 = (532-30)/60 = 8.3667.
+    pub fn scene_global_start(&self, index: usize) -> f64 {
+        let overlap = (self.fps as f64 * DISSOLVE_SEC).round() as usize;
+        let mut frames_before = 0usize;
+        for (i, seg) in self.segments.iter().enumerate() {
+            if i == index {
+                break;
+            }
+            frames_before += seg.frames;
+        }
+        let mut start = frames_before as f64 / self.fps as f64;
+        if self.segments[index].fade_in {
+            start -= overlap as f64 / self.fps as f64;
+        }
+        start
+    }
+
+    /// Detik global tempat scene ke-i berakhir (start + panjang sebenarnya).
+    pub fn scene_global_end(&self, index: usize) -> f64 {
+        let overlap = (self.fps as f64 * DISSOLVE_SEC).round() as usize;
+        let seg = &self.segments[index];
+        let real_frames = seg.frames + if seg.fade_in { overlap } else { 0 };
+        self.scene_global_start(index) + real_frames as f64 / self.fps as f64
+    }
+
+    /// Validasi struktural penuh (termasuk file media + isi captions file).
+    /// Mengembalikan error (gagal load) + warning (cetak, lanjut).
+    pub fn validate(&self, media_dir: &Path) -> Validation {
+        let mut v = Validation::default();
+        let err = |v: &mut Validation, msg: String| v.errors.push(msg);
+        let warn = |v: &mut Validation, msg: String| v.warnings.push(msg);
+
+        if self.clip.trim().is_empty() {
+            err(&mut v, "clip: slug kosong".into());
+        }
+        if self.title.trim().is_empty() {
+            err(&mut v, "title: judul kosong".into());
+        }
+        if !(1..=120).contains(&self.fps) {
+            err(&mut v, format!("fps: {} di luar 1..=120", self.fps));
+        }
+        if self.width == 0 || self.height == 0 {
+            err(
+                &mut v,
+                format!("canvas: {}x{} tidak valid", self.width, self.height),
+            );
+        }
+        if self.width != 1080 || self.height != 1920 {
+            warn(
+                &mut v,
+                format!(
+                    "canvas: {}x{} bukan 1080x1920 (standar Motion Klip) — lanjut, tapi gerbang + Boss yang menilai",
+                    self.width, self.height
+                ),
+            );
+        }
+        if self.segments.is_empty() {
+            err(&mut v, "segments: kosong — klip butuh minimal 1 segmen".into());
+        }
+        let seg_frames: usize = self.segments.iter().map(|s| s.frames).sum();
+        if seg_frames + self.outro.frames != self.total_frames {
+            err(
+                &mut v,
+                format!(
+                    "total_frames: {} != sum(segmen {}f) + outro ({}f) = {}",
+                    self.total_frames,
+                    seg_frames,
+                    self.outro.frames,
+                    seg_frames + self.outro.frames
+                ),
+            );
+        }
+
+        // File media harus ada di media dir.
+        let need_file = |v: &mut Validation, field: &str, file: &str| {
+            if file.trim().is_empty() {
+                v.errors.push(format!("{field}: nama file kosong"));
+            } else if !media_dir.join(file).is_file() {
+                v.errors.push(format!(
+                    "{field}: file '{file}' tidak ada di {}",
+                    media_dir.display()
+                ));
+            }
+        };
+        need_file(&mut v, "vod", &self.vod);
+        need_file(&mut v, "captions.file", &self.captions.file);
+        need_file(&mut v, "captions.font_file", &self.captions.font_file);
+        need_file(&mut v, "outro.file", &self.outro.file);
+        need_file(&mut v, "watermark.file", &self.watermark.file);
+        need_file(&mut v, "banner.file", &self.banner.file);
+        need_file(&mut v, "grain.file", &self.grain.file);
+        for (i, b) in self.bgm.iter().enumerate() {
+            need_file(&mut v, &format!("bgm[{i}].file"), &b.file);
+        }
+        for (i, s) in self.sfx.iter().enumerate() {
+            need_file(&mut v, &format!("sfx[{i}].file"), &s.file);
+        }
+
+        // Segmen.
+        for (i, seg) in self.segments.iter().enumerate() {
+            let p = format!("segments[{i}] ({})", seg.name);
+            if seg.frames == 0 {
+                err(&mut v, format!("{p}.frames: 0"));
+            }
+            if seg.clip_window[1] <= seg.clip_window[0] || seg.clip_window[0] < 0.0 {
+                err(
+                    &mut v,
+                    format!("{p}.clip_window: {:?} tidak valid", seg.clip_window),
+                );
+            }
+            if seg.voice_window[1] <= seg.voice_window[0] || seg.voice_window[0] < 0.0 {
+                err(
+                    &mut v,
+                    format!("{p}.voice_window: {:?} tidak valid", seg.voice_window),
+                );
+            }
+            if seg.vod_window_start < seg.clip_window[0] - EPS
+                || seg.vod_window_start >= seg.clip_window[1] + EPS
+            {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.vod_window_start: {} di luar clip_window {:?}",
+                        seg.vod_window_start, seg.clip_window
+                    ),
+                );
+            }
+            let pre_roll = seg.vod_window_start - seg.clip_window[0];
+            if seg.fade_in && (pre_roll - DISSOLVE_SEC).abs() > EPS {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}: fade_in tapi pre-roll {pre_roll:.4}s != dissolve {DISSOLVE_SEC}s (clip_window harus mulai 0,5 dtk sebelum vod_window_start)"
+                    ),
+                );
+            }
+            if !seg.fade_in && pre_roll.abs() > EPS {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}: tanpa fade_in tapi pre-roll {pre_roll:.4}s != 0 (clip_window harus == vod_window_start)"
+                    ),
+                );
+            }
+            if seg.voice_window[0] < self.scene_global_start(i) - EPS
+                || seg.voice_window[1] > self.scene_global_end(i) + EPS
+            {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.voice_window: {:?} di luar jangkauan scene [{:.4}, {:.4}]",
+                        seg.voice_window,
+                        self.scene_global_start(i),
+                        self.scene_global_end(i)
+                    ),
+                );
+            }
+            if !(0.2..=3.0).contains(&seg.grade.sat)
+                || !(0.2..=3.0).contains(&seg.grade.con)
+                || !(0.2..=3.0).contains(&seg.grade.bri)
+            {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.grade: sat/con/bri {:?} di luar 0.2..=3.0",
+                        (seg.grade.sat, seg.grade.con, seg.grade.bri)
+                    ),
+                );
+            }
+            if let Some(pu) = &seg.push_in {
+                if pu.from <= 0.0 || pu.to <= 0.0 {
+                    err(&mut v, format!("{p}.push_in: skala harus > 0"));
+                }
+            }
+            if let Some(zp) = &seg.zoom_punch {
+                if zp.scale <= 0.0 || zp.snap_at < 0.0 || zp.hold_until <= zp.snap_at {
+                    err(&mut v, format!("{p}.zoom_punch: parameter tidak valid"));
+                }
+            }
+        }
+        if let Some(first) = self.segments.first() {
+            if first.fade_in {
+                err(
+                    &mut v,
+                    "segments[0].fade_in: segmen pertama tidak boleh fade_in (tidak ada scene sebelumnya untuk dissolve)".into(),
+                );
+            }
+        }
+        if let Some(last) = self.segments.last() {
+            if last.fade_out {
+                err(
+                    &mut v,
+                    "segments[-1].fade_out: segmen terakhir tidak boleh fade_out (outro langsung setelahnya — fade akan menghitamkan sebelum outro)".into(),
+                );
+            }
+        }
+        for w in self.segments.windows(2) {
+            if w[0].voice_window[1] > w[1].voice_window[0] + EPS {
+                err(
+                    &mut v,
+                    format!(
+                        "voice_window tumpang tindih: {} {:?} vs {} {:?}",
+                        w[0].name, w[0].voice_window, w[1].name, w[1].voice_window
+                    ),
+                );
+            }
+            if (w[1].voice_window[0] - w[0].voice_window[1]).abs() > EPS {
+                warn(
+                    &mut v,
+                    format!(
+                        "voice_window ada gap {:.4}s antara {} dan {} (cek: voice hilang di situ?)",
+                        w[1].voice_window[0] - w[0].voice_window[1],
+                        w[0].name,
+                        w[1].name
+                    ),
+                );
+            }
+        }
+
+        // Captions.
+        let cap = &self.captions;
+        if !(10..=200).contains(&cap.size) {
+            err(&mut v, format!("captions.size: {} di luar 10..=200", cap.size));
+        }
+        if !(100..=1000).contains(&cap.weight) {
+            err(
+                &mut v,
+                format!("captions.weight: {} di luar 100..=1000", cap.weight),
+            );
+        }
+        if !(0.5..=3.0).contains(&cap.line_height) {
+            err(
+                &mut v,
+                format!("captions.line_height: {} di luar 0.5..=3.0", cap.line_height),
+            );
+        }
+        // Gaya caption v5 (field baru — default = gaya lama, tetap valid).
+        if let Some(hs) = cap.hero_size {
+            if !(10..=200).contains(&hs) {
+                err(&mut v, format!("captions.hero_size: {hs} di luar 10..=200"));
+            }
+        }
+        if !(0.0..=30.0).contains(&cap.italic_skew_deg) {
+            err(
+                &mut v,
+                format!(
+                    "captions.italic_skew_deg: {} di luar 0..=30",
+                    cap.italic_skew_deg
+                ),
+            );
+        }
+        if !(0.0..=100.0).contains(&cap.word_gap) {
+            err(
+                &mut v,
+                format!("captions.word_gap: {} di luar 0..=100", cap.word_gap),
+            );
+        }
+        for h in &cap.hero_words {
+            if h.trim().is_empty() {
+                err(&mut v, "captions.hero_words: ada kata hero kosong".into());
+            }
+        }
+        let r = cap.rect;
+        if r[0] < 0.0 || r[1] < 0.0 || r[2] <= 0.0 || r[3] <= 0.0
+            || r[0] + r[2] > self.width as f64 + EPS
+            || r[1] + r[3] > self.height as f64 + EPS
+        {
+            err(&mut v, format!("captions.rect: {r:?} di luar kanvas"));
+        }
+        // Isi file captions (cue = voice chunk untuk ducking).
+        match load_captions_file(&media_dir.join(&cap.file)) {
+            Ok(cues) => {
+                let cue_errs = validate_cues(&cues);
+                for e in cue_errs {
+                    err(&mut v, format!("captions.file: {e}"));
+                }
+            }
+            Err(e) => err(&mut v, format!("captions.file: {e}")),
+        }
+
+        // BGM.
+        for (i, b) in self.bgm.iter().enumerate() {
+            let p = format!("bgm[{i}] ({})", b.file);
+            if b.end <= b.start || b.start < 0.0 || b.end > self.total_seconds() + EPS {
+                err(&mut v, format!("{p}: range [{}, {}] di luar klip", b.start, b.end));
+            }
+            if b.fade_in < 0.0 || b.fade_out < 0.0 || b.fade_in + b.fade_out >= (b.end - b.start) {
+                err(&mut v, format!("{p}: fade_in/fade_out tidak valid"));
+            }
+            if let DuckSpec::Depth { db } = b.duck {
+                if !( -30.0..=0.0).contains(&db) {
+                    err(&mut v, format!("{p}.duck.db: {db} di luar -30..=0"));
+                }
+            }
+        }
+
+        // SFX.
+        for (i, s) in self.sfx.iter().enumerate() {
+            if s.frame >= self.total_frames {
+                err(
+                    &mut v,
+                    format!(
+                        "sfx[{i}] ({}): frame {} di luar klip (total {})",
+                        s.file, s.frame, self.total_frames
+                    ),
+                );
+            }
+            if !(-60.0..=12.0).contains(&s.gain_db) {
+                err(
+                    &mut v,
+                    format!("sfx[{i}].gain_db: {} di luar -60..=12", s.gain_db),
+                );
+            }
+        }
+
+        // VFX.
+        let check_rect = |v: &mut Validation, what: &str, x: f64, y: f64, w: f64, h: f64| {
+            if x < 0.0 || y < 0.0 || x + w > self.width as f64 + EPS || y + h > self.height as f64 + EPS {
+                v.errors.push(format!(
+                    "{what}: rect ({x}, {y}, {w}, {h}) di luar kanvas {}x{}",
+                    self.width, self.height
+                ));
+            }
+        };
+        let st = &self.vfx.sticker_style;
+        if st.w <= 0.0 || st.h <= 0.0 || st.font_size <= 0.0 {
+            err(&mut v, "vfx.sticker_style: w/h/font_size harus > 0".into());
+        }
+        for (i, s) in self.vfx.stickers.iter().enumerate() {
+            check_rect(
+                &mut v,
+                &format!("vfx.stickers[{i}]"),
+                s.x,
+                s.y,
+                st.w,
+                st.h,
+            );
+            if s.pop_frame >= self.total_frames || s.until_frame > self.total_frames {
+                err(
+                    &mut v,
+                    format!("vfx.stickers[{i}]: pop/until_frame di luar klip"),
+                );
+            }
+            if s.until_frame <= s.pop_frame {
+                err(
+                    &mut v,
+                    format!("vfx.stickers[{i}]: until_frame <= pop_frame"),
+                );
+            }
+        }
+        if let Some(b) = &self.vfx.badge {
+            check_rect(&mut v, "vfx.badge", b.x, b.y, b.w, b.h);
+            if b.pop_frame >= self.total_frames
+                || b.out_frame > self.total_frames
+                || b.until_frame > self.total_frames
+            {
+                err(&mut v, "vfx.badge: pop/out/until_frame di luar klip".into());
+            }
+        }
+        if let Some(c) = &self.vfx.cash_pop {
+            if c.center[0] < 0.0
+                || c.center[0] > self.width as f64
+                || c.center[1] < 0.0
+                || c.center[1] > self.height as f64
+            {
+                err(&mut v, "vfx.cash_pop.center: di luar kanvas".into());
+            }
+            if c.pop_frame >= self.total_frames || c.out_end_frame > self.total_frames {
+                err(&mut v, "vfx.cash_pop: pop/out_frame di luar klip".into());
+            }
+        }
+        if let Some(g) = &self.vfx.gold_flash {
+            if g.frame >= self.total_frames || !(0.0..=1.0).contains(&g.peak) {
+                err(&mut v, "vfx.gold_flash: frame/peak tidak valid".into());
+            }
+        }
+
+        // Overlay / grain / torn-cut / vignette / outro.
+        let check_frames = |v: &mut Validation, what: &str, f: [usize; 2]| {
+            if f[0] >= f[1] || f[1] > self.total_frames {
+                v.errors.push(format!(
+                    "{what}: frames {f:?} di luar klip (total {})",
+                    self.total_frames
+                ));
+            }
+        };
+        check_frames(&mut v, "watermark.frames", self.watermark.frames);
+        check_frames(&mut v, "banner.frames", self.banner.frames);
+        if !(0.0..=1.0).contains(&self.grain.opacity) {
+            err(&mut v, format!("grain.opacity: {} di luar 0..=1", self.grain.opacity));
+        }
+        if self.torn_cut.until_frame > self.total_frames {
+            err(
+                &mut v,
+                format!(
+                    "torn_cut.until_frame: {} di luar klip",
+                    self.torn_cut.until_frame
+                ),
+            );
+        }
+        let n_points = self
+            .torn_cut
+            .points
+            .split_whitespace()
+            .filter(|p| p.contains(','))
+            .count();
+        if n_points < 4 {
+            err(
+                &mut v,
+                "torn_cut.points: butuh minimal 4 titik 'x,y'".into(),
+            );
+        }
+        let vg = &self.vignette;
+        if !(0.0..=1.0).contains(&vg.cx)
+            || !(0.0..=1.0).contains(&vg.cy)
+            || !(0.0..=2.0).contains(&vg.r)
+            || !(0.0..1.0).contains(&vg.transparent_until)
+            || !(0.0..=1.0).contains(&vg.max_opacity)
+        {
+            err(&mut v, "vignette: parameter di luar rentang".into());
+        }
+        if self.outro.frames == 0 {
+            err(&mut v, "outro.frames: 0".into());
+        }
+        if self.outro.range[1] <= self.outro.range[0] || self.outro.range[0] < 0.0 {
+            err(
+                &mut v,
+                format!("outro.range: {:?} tidak valid", self.outro.range),
+            );
+        }
+        if !(-40.0..=6.0).contains(&self.master_gain_db) {
+            err(
+                &mut v,
+                format!("master_gain_db: {} di luar -40..=6", self.master_gain_db),
+            );
+        }
+
+        v
+    }
+}
+
+/// Baca file word-track JSON.
+pub fn load_captions_file(path: &Path) -> Result<Vec<Cue>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("baca {}: {e}", path.display()))?;
+    let file: CaptionsFile = serde_json::from_str(&text)
+        .map_err(|e| format!("parse {}: {e}", path.display()))?;
+    Ok(file.cues)
+}
+
+/// Validasi cue word-track (aturan parser fframes: kata berurutan, tidak
+/// tumpang tindih, di dalam cue-nya). Dipakai validator spec + builder.
+pub fn validate_cues(cues: &[Cue]) -> Vec<String> {
+    let mut errs = Vec::new();
+    if cues.is_empty() {
+        errs.push("cues kosong".into());
+        return errs;
+    }
+    for (i, cue) in cues.iter().enumerate() {
+        if cue.end <= cue.start {
+            errs.push(format!("cues[{i}]: end <= start"));
+        }
+        if cue.words.is_empty() {
+            errs.push(format!("cues[{i}]: tidak ada kata"));
+        }
+        for (j, w) in cue.words.iter().enumerate() {
+            if w.text.trim().is_empty() {
+                errs.push(format!("cues[{i}].words[{j}]: teks kosong"));
+            }
+            if w.start < cue.start - EPS || w.end > cue.end + EPS || w.end <= w.start {
+                errs.push(format!(
+                    "cues[{i}].words[{j}] ('{}'): [{}, {}] di luar cue [{}, {}]",
+                    w.text, w.start, w.end, cue.start, cue.end
+                ));
+            }
+        }
+        for w in cue.words.windows(2) {
+            if w[1].start < w[0].end - EPS {
+                errs.push(format!(
+                    "cues[{i}]: kata '{}' dan '{}' tumpang tindih",
+                    w[0].text, w[1].text
+                ));
+            }
+        }
+    }
+    for w in cues.windows(2) {
+        if w[1].start < w[0].end - EPS {
+            errs.push(format!(
+                "cues tumpang tindih: [{}, {}] vs [{}, {}]",
+                w[0].start, w[0].end, w[1].start, w[1].end
+            ));
+        }
+    }
+    errs
+}
+
+/// Path default media dir untuk sebuah spec: `<dir-spec>/media` bila ada,
+/// kalau tidak `media` (CWD) — sama seperti Fase 1 (`FFRAMES_MEDIA_DIR`
+/// tetap didahulukan bila di-set).
+pub fn default_media_dir(spec_path: &Path) -> PathBuf {
+    if let Ok(dir) = std::env::var("FFRAMES_MEDIA_DIR") {
+        return PathBuf::from(dir);
+    }
+    let spec_dir = spec_path.parent().unwrap_or(Path::new("."));
+    let candidate = spec_dir.join("media");
+    if candidate.is_dir() {
+        candidate
+    } else {
+        PathBuf::from("media")
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn example_paths() -> (PathBuf, PathBuf) {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/nyolong");
+        (base.join("clip.json"), base.join("media"))
+    }
+
+    fn load_example() -> ClipSpec {
+        let (spec_path, _) = example_paths();
+        ClipSpec::load(&spec_path).expect("contoh spec Nyolong harus bisa di-parse")
+    }
+
+    #[test]
+    fn valid_nyolong_spec_passes() {
+        let spec = load_example();
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(
+            v.is_ok(),
+            "spec contoh harus lolos validasi, error: {:?} (warning: {:?})",
+            v.errors, v.warnings
+        );
+        assert_eq!(spec.total_frames, 1014);
+        assert_eq!(spec.segments.len(), 3);
+    }
+
+    /// Port ini setia pada Fase 1: tiap angka kunci sama dengan konstanta
+    /// `nyolong_clip.rs` (LAPORAN_FASE1 §2). Bila ada yang berubah, test ini
+    /// yang pertama berteriak — jangan ubah angka test tanpa mengukur ulang.
+    /// Spec pilot Nenek (Fase 4) + field gaya caption v5: field baru
+    /// ter-parse, validasi lolos, dan default gaya lama tetap berlaku untuk
+    /// spec Nyolong (tanpa field baru — lihat `spec_fidelity_matches_fase1`).
+    #[test]
+    fn pilot_nenek_spec_with_v5_caption_fields_passes() {
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../fase4-pilot/pilot");
+        let spec = ClipSpec::load(&base.join("clip.json"))
+            .expect("spec pilot Nenek harus bisa di-parse");
+        let v = spec.validate(&base.join("media"));
+        assert!(
+            v.is_ok(),
+            "spec pilot harus lolos validasi, error: {:?} (warning: {:?})",
+            v.errors, v.warnings
+        );
+        assert_eq!(spec.captions.hero_size, Some(80));
+        assert!((spec.captions.italic_skew_deg - 12.0).abs() < f64::EPSILON);
+        assert!((spec.captions.word_gap - 30.0).abs() < f64::EPSILON);
+        assert_eq!(spec.captions.effective_hero_size(), 80);
+        assert!(spec.captions.is_hero("nenek-nenek"));
+        assert!(spec.captions.is_hero("Seram."));
+        assert!(!spec.captions.is_hero("bet"));
+        assert!(spec.captions.is_v5_style());
+        // Spec lama (Nyolong) tanpa field baru = gaya lama.
+        let nyolong = load_example();
+        assert!(!nyolong.captions.is_v5_style());
+        assert_eq!(nyolong.captions.effective_hero_size(), 72);
+    }
+
+    #[test]
+    fn spec_fidelity_matches_fase1() {
+        let spec = load_example();
+        assert_eq!(spec.fps, 60);
+        assert_eq!((spec.width, spec.height), (1080, 1920));
+        // Segmen: frames + window VOD + voice window (Fase 1 §2).
+        assert_eq!(
+            spec.segments.iter().map(|s| s.frames).collect::<Vec<_>>(),
+            vec![452, 80, 242]
+        );
+        assert_eq!(spec.segments[0].clip_window, [949.92, 957.45]);
+        assert_eq!(spec.segments[1].clip_window, [1004.26, 1006.10]);
+        assert_eq!(spec.segments[2].clip_window, [1178.80, 1183.333]);
+        assert_eq!(spec.segments[0].voice_window, [0.0, 7.5333]);
+        assert_eq!(spec.segments[1].voice_window, [7.5333, 8.8667]);
+        assert_eq!(spec.segments[2].voice_window, [8.8667, 12.9]);
+        assert_eq!(spec.segments[1].vod_window_start, 1004.76);
+        assert_eq!(spec.segments[2].vod_window_start, 1179.30);
+        // Geometri otoritatif dari hf/index.html (bukan ringkasan).
+        assert_eq!(spec.facecam.crop, [1560.0, 820.0, 360.0, 180.0]);
+        assert_eq!(spec.facecam.display, [-4680.0, -2460.0, 5760.0, 3240.0]);
+        assert_eq!(spec.gameplay.display, [-447.0, 540.0, 2454.0, 1380.0]);
+        // SFX: 11, frame impact terukur (Fase 1 §2).
+        assert_eq!(spec.sfx.len(), 11);
+        assert_eq!(
+            spec.sfx.iter().map(|s| s.frame).collect::<Vec<_>>(),
+            vec![450, 565, 566, 643, 674, 747, 641, 666, 691, 716, 741]
+        );
+        // VFX: 5 sticker + badge + cash-pop + gold flash.
+        assert_eq!(spec.vfx.stickers.len(), 5);
+        assert_eq!(spec.vfx.stickers[0].pop_frame, 644);
+        assert_eq!(spec.vfx.stickers[4].pop_frame, 744);
+        assert_eq!(spec.vfx.badge.as_ref().unwrap().pop_frame, 452);
+        assert_eq!(spec.vfx.cash_pop.as_ref().unwrap().pop_frame, 452);
+        assert_eq!(spec.vfx.gold_flash.as_ref().unwrap().frame, 568);
+        // Audio: master gain hasil kalibrasi `audio analyze` (-8.6 dB).
+        assert!((spec.master_gain_db - (-8.6)).abs() < f32::EPSILON);
+        // Scene starts (dihitung, bukan disimpan): S2 = 422/60, S3 = 502/60.
+        assert!((spec.scene_global_start(0) - 0.0).abs() < EPS);
+        assert!((spec.scene_global_start(1) - 422.0 / 60.0).abs() < EPS);
+        assert!((spec.scene_global_start(2) - 502.0 / 60.0).abs() < EPS);
+    }
+
+    /// Voice chunks diturunkan dari cue captions file — dan 11 cue itu
+    /// persis 11 CHUNKS hardcode Fase 1 (verifikasi: python, 4 Des).
+    #[test]
+    fn cues_match_fase1_chunks() {
+        let (_, media_dir) = example_paths();
+        let spec = load_example();
+        let cues = load_captions_file(&media_dir.join(&spec.captions.file)).unwrap();
+        let bounds: Vec<(f64, f64)> = cues.iter().map(|c| (c.start, c.end)).collect();
+        let chunks = vec![
+            (0.0, 0.4),
+            (0.4, 2.1833),
+            (5.6, 6.4833),
+            (6.4833, 7.5333),
+            (7.5333, 7.9667),
+            (7.9667, 8.9667),
+            (8.9667, 10.2),
+            (10.2, 11.2833),
+            (11.2833, 11.9667),
+            (11.9667, 12.45),
+            (12.45, 12.9),
+        ];
+        assert_eq!(bounds, chunks);
+        let total_words: usize = cues.iter().map(|c| c.words.len()).sum();
+        assert_eq!(total_words, 31);
+    }
+
+    #[test]
+    fn frames_sum_mismatch_is_error() {
+        let mut spec = load_example();
+        spec.total_frames += 1;
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("total_frames")));
+    }
+
+    #[test]
+    fn missing_media_file_is_error() {
+        let mut spec = load_example();
+        spec.vod = "tidak-ada.mp4".into();
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("vod")));
+    }
+
+    #[test]
+    fn overlapping_voice_windows_is_error() {
+        let mut spec = load_example();
+        spec.segments[1].voice_window = [7.0, 8.8667]; // tumpang tindih S1
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("tumpang tindih")));
+    }
+
+    #[test]
+    fn sfx_out_of_range_is_error() {
+        let mut spec = load_example();
+        spec.sfx[0].frame = spec.total_frames;
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("sfx[0]")));
+    }
+
+    #[test]
+    fn first_segment_fade_in_is_error() {
+        let mut spec = load_example();
+        spec.segments[0].fade_in = true;
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("fade_in")));
+    }
+
+    #[test]
+    fn pre_roll_mismatch_is_error() {
+        let mut spec = load_example();
+        // S2 tanpa pre-roll padahal fade_in: clip_window mulai di vod start.
+        spec.segments[1].clip_window = [1004.76, 1006.10];
+        let (_, media_dir) = example_paths();
+        let v = spec.validate(&media_dir);
+        assert!(!v.is_ok());
+        assert!(v.errors.iter().any(|e| e.contains("pre-roll")));
+    }
+
+    #[test]
+    fn cue_overlap_is_error() {
+        let cues = vec![
+            Cue {
+                start: 0.0,
+                end: 1.0,
+                words: vec![CueWord {
+                    text: "a".into(),
+                    start: 0.0,
+                    end: 0.5,
+                }],
+            },
+            Cue {
+                start: 0.9, // tumpang tindih cue pertama
+                end: 2.0,
+                words: vec![CueWord {
+                    text: "b".into(),
+                    start: 0.9,
+                    end: 1.5,
+                }],
+            },
+        ];
+        let errs = validate_cues(&cues);
+        assert!(!errs.is_empty());
+        assert!(errs.iter().any(|e| e.contains("tumpang tindih")));
+    }
+
+    #[test]
+    fn word_outside_cue_is_error() {
+        let cues = vec![Cue {
+            start: 0.0,
+            end: 1.0,
+            words: vec![CueWord {
+                text: "a".into(),
+                start: 0.0,
+                end: 1.5, // keluar dari cue
+            }],
+        }];
+        let errs = validate_cues(&cues);
+        assert!(!errs.is_empty());
+    }
+}

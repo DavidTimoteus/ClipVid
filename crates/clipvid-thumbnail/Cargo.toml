@@ -1,0 +1,75 @@
+# ClipVid thumbnail — pipeline thumbnail native (cutout/u2net, Real-ESRGAN,
+# GFPGAN, compositing Kartu). Sumber: fase5c-thumbnail (Tahap 1–5, tidak
+# diubah kecuali nama paket/lib + versi workspace). Model ONNX TIDAK di-repo
+# (gitignore) — hidup di crates/clipvid-thumbnail/models/ (symlink ke
+# fase5c-thumbnail/models/ sampai fase* dihapus pasca-parity).
+#
+# PENTING: crate ini edisi 2021 (seperti aslinya) — jangan paksa 2024
+# tanpa menguji ulang parity Tahap 1–4.
+
+[package]
+name = "clipvid-thumbnail"
+version.workspace = true
+edition = "2021"
+description = "Fase 5c Tahap 1 — port modul cutout u2net (rembg) ke Rust native via ort 1.16.3"
+license = "MIT OR Apache-2.0"
+
+[lib]
+name = "clipvid_thumbnail"
+path = "src/lib.rs"
+
+[[bin]]
+name = "cutout"
+path = "src/bin/cutout.rs"
+
+[[bin]]
+name = "upscale"
+path = "src/bin/upscale.rs"
+
+[[bin]]
+name = "thumbnail"
+path = "src/bin/thumbnail.rs"
+
+[[bin]]
+name = "gfpgan"
+path = "src/bin/gfpgan.rs"
+
+[dependencies]
+# Keputusan Boss Q5 (5 Des 13:32 WIB): ort stabil 1.16.3, BUKAN 2.0.0-rc.
+# 1.16.0-1.16.3 YANKED di crates.io (5 Des 2026) -> di-vendor dari arsip resmi
+# crates.io, SHA-256 terverifikasi, lihat VENDOR.md. default-features=false +
+# load-dynamic: dylib dimuat runtime via ORT_DYLIB_PATH, tanpa download binary.
+# CATATAN 6 Des 2026: build script ort strategi "download" SUDAH MATI —
+# repo github.com/microsoft/onnxruntime di-private Microsoft sejak ~18 Nov
+# 2026 (releases + tgz 404). Build HARUS pakai ORT_STRATEGY=system (lihat
+# .cargo/config.toml di root workspace) — dengan load-dynamic, main() build
+# script tidak menjalankan apa pun bila strategi bukan "download", dan dylib
+# runtime (rembg-venv libonnxruntime.so.1.32.0, C API backward-compatible)
+# sudah dipakai 5c sejak awal. JANGAN kembalikan ke "download".
+ort = { path = "vendor/ort-1.16.3", default-features = false, features = ["load-dynamic"] }
+# ndarray 0.15 = versi yang dipakai ort 1.16.3 (feature ndarray). JANGAN paksa 0.16.
+ndarray = "=0.15.6"
+# Pelajaran higiene 5e: default-features=false + png/jpeg saja (tanpa rav1e/exr/webp/tiff).
+image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
+# Fase 5c Tahap 3 — compositing Kartu v4:
+# freetype-rs = binding FreeType yang SAMA dengan rasterizer PIL (SPEC §5.2:
+# ab_glyph dijamin berbeda metrik+raster; freetype-rs menghilangkan hampir
+# semua selisih). Bundled freetype-sys (bukan lib sistem) supaya build
+# deterministik di VM mana pun.
+freetype-rs = "=0.38.0"
+# Tahap 3 — teks: Pillow memakai raqm (HarfBuzz) untuk layout, BUKAN
+# fallback FreeType `FT_Get_Kerning` (Anton/Noto punya GPOS tapi tanpa
+# tabel `kern`, jadi fallback kehilangan semua kerning — selisih 217
+# unit 26.6 pada baris kartu 1). rustybuzz = port HarfBuzz murni Rust;
+# dipakai HANYA untuk shaping (indeks glyph + advance + offset 26.6),
+# sementara raster tetap freetype-rs (FreeType yang sama dengan PIL).
+# rustybuzz DIPIN =0.20.1 (bukan =0.20.0 seperti fase5c): usvgr 0.50.3
+# (via fframes) butuh ^0.20.1 — pin lama konflik di resolver workspace.
+rustybuzz = "=0.20.1"
+# thumbnail.json: parse + validasi pin (md5 aset, ukuran font final).
+# serde DIPIN =1.0.220 (bukan =1.0.219 seperti fase5c): serde_json 1.0.154
+# butuh serde ^1.0.220 — pin lama konflik di resolver workspace (6 Des 2026).
+serde = { version = "=1.0.220", features = ["derive"] }
+serde_json = "=1.0.154"
+# md5 aset input (SPEC §2) — crate kecil, tanpa dependensi lain.
+md5 = "=0.7.0"

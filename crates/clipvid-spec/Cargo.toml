@@ -1,0 +1,14 @@
+# ClipVid spec — format clip.json + validasi (Fase 3).
+# TANPA dependensi fframes — kunci CI gratis (audit §4.3).
+# Sumber: fase3-skill/template/src/spec.rs (tidak diubah kecuali path test
+# yang mengikuti lokasi workspace — lihat spec.rs).
+
+[package]
+name = "clipvid-spec"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true

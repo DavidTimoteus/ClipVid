@@ -1,0 +1,24 @@
+# ClipVid CLI — binary `clip` (render + `clip gates` + `clip thumbnail`).
+# Sumber: bin dari fase5b-gates/src/bin/clip.rs; wrapper = gabungan
+# fase5a (thumbnail native) + fase5b (gates native) — lihat src/wrapper.rs.
+
+[package]
+name = "clipvid-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[lib]
+name = "clipvid_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "clip"
+path = "src/bin/clip.rs"
+
+[dependencies]
+clipvid = { path = "../clipvid" }
+clipvid-gates = { path = "../clipvid-gates" }
+clipvid-spec = { path = "../clipvid-spec" }
+serde.workspace = true
+serde_json.workspace = true

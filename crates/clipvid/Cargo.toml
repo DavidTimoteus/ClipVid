@@ -1,0 +1,17 @@
+# ClipVid lib — builder video fframes (render + components).
+# Sumber: fase5b-gates/src/{lib,components}.rs (kode render IDENTIK dengan
+# fase5e: Bt709 + audio 48kHz; hanya beda komentar). Spec tinggal di crate
+# clipvid-spec (di-re-export sebagai `crate::spec` di lib.rs).
+# Binary `clip` TIDAK di sini — pindah ke crates/clipvid-cli.
+
+[package]
+name = "clipvid"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+fframes.workspace = true
+clipvid-spec = { path = "../clipvid-spec" }
+serde.workspace = true
+serde_json.workspace = true

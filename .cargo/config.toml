@@ -1,0 +1,26 @@
+# ClipVid workspace — cargo config.
+#
+# ORT_STRATEGY=system (WAJIB, 6 Des 2026): build script crate `ort` 1.16.3
+# (dipakai clipvid-thumbnail, feature load-dynamic) default-nya strategi
+# "download" — mengunduh onnxruntime-linux-x64-1.16.0.tgz dari
+# github.com/microsoft/onnxruntime. Repo itu DI-PRIVATE Microsoft sejak
+# ~18 Nov 2026 ("investigate malicious content") — releases + tgz 404,
+# jadi download TIDAK PERNAH berhasil (ureq TLS gagal / curl 404).
+# Dengan load-dynamic + strategi BUKAN "download", main() build script ort
+# TIDAK menjalankan apa pun (tidak butuh link-time lib — dylib dimuat
+# runtime via ORT_DYLIB_PATH, default rembg-venv libonnxruntime.so.1.32.0;
+# C API ONNX Runtime backward-compatible, dan 5c sudah jalan dengan
+# dylib 1.32.0 itu sejak awal). Bila repo Microsoft kembali normal,
+# strategi ini tetap benar — JANGAN kembalikan ke "download" tanpa alasan.
+# Lihat: crates/clipvid-thumbnail/Cargo.toml (komentar ort) + docs/build.md.
+#
+# ORT_DYLIB_PATH (6 Des 2026): tanpa ini, `cargo test` gagal memuat dylib
+# (ort lib test 3 gagal + e2e_upscale_parity + upsample + vectorizer:
+# "could not load the library at libonnxruntime.so"). Nilai ini default
+# mesin dev; bila variabel SUDAH di-set di environment (Docker/CI),
+# environment menang atas nilai config ini — jadi image build tetap bisa
+# memakai dylib-nya sendiri. Path menunjuk FILE .so langsung, bukan dir.
+
+[env]
+ORT_STRATEGY = "system"
+ORT_DYLIB_PATH = "/home/hatch/workspace/motion-klip/rembg-venv/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime.so.1.32.0"

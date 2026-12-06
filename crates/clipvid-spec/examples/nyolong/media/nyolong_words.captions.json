@@ -1,0 +1,225 @@
+{
+ "cues": [
+  {
+   "start": 0.0,
+   "end": 0.4,
+   "words": [
+    {
+     "text": "Entar",
+     "start": 0.0,
+     "end": 0.1667
+    },
+    {
+     "text": "dulu",
+     "start": 0.1667,
+     "end": 0.2833
+    },
+    {
+     "text": "ada",
+     "start": 0.2833,
+     "end": 0.4
+    }
+   ]
+  },
+  {
+   "start": 0.4,
+   "end": 2.1833,
+   "words": [
+    {
+     "text": "polisi",
+     "start": 0.4,
+     "end": 0.7167
+    },
+    {
+     "text": "depan,",
+     "start": 0.7167,
+     "end": 0.9667
+    },
+    {
+     "text": "Men.",
+     "start": 0.9667,
+     "end": 1.1833
+    }
+   ]
+  },
+  {
+   "start": 5.6,
+   "end": 6.4833,
+   "words": [
+    {
+     "text": "Uh,",
+     "start": 5.6,
+     "end": 5.8833
+    },
+    {
+     "text": "nice",
+     "start": 5.8833,
+     "end": 6.1667
+    },
+    {
+     "text": "banget.",
+     "start": 6.1667,
+     "end": 6.4833
+    }
+   ]
+  },
+  {
+   "start": 6.4833,
+   "end": 7.5333,
+   "words": [
+    {
+     "text": "Sambil",
+     "start": 6.4833,
+     "end": 6.7167
+    },
+    {
+     "text": "sebat",
+     "start": 6.7167,
+     "end": 7.0
+    },
+    {
+     "text": "gila",
+     "start": 7.0,
+     "end": 7.2
+    },
+    {
+     "text": "kita",
+     "start": 7.2,
+     "end": 7.5333
+    }
+   ]
+  },
+  {
+   "start": 7.5333,
+   "end": 7.9667,
+   "words": [
+    {
+     "text": "guys,",
+     "start": 7.5333,
+     "end": 7.65
+    },
+    {
+     "text": "jangan",
+     "start": 7.65,
+     "end": 7.8167
+    },
+    {
+     "text": "bilang",
+     "start": 7.8167,
+     "end": 7.9667
+    }
+   ]
+  },
+  {
+   "start": 7.9667,
+   "end": 8.9667,
+   "words": [
+    {
+     "text": "siapa-siapa,",
+     "start": 7.9667,
+     "end": 8.5
+    },
+    {
+     "text": "Guys.",
+     "start": 8.5,
+     "end": 8.8667
+    }
+   ]
+  },
+  {
+   "start": 8.9667,
+   "end": 10.2,
+   "words": [
+    {
+     "text": "Nice.",
+     "start": 8.9667,
+     "end": 9.4667
+    },
+    {
+     "text": "Alhamdulillah",
+     "start": 9.4667,
+     "end": 10.2
+    }
+   ]
+  },
+  {
+   "start": 10.2,
+   "end": 11.2833,
+   "words": [
+    {
+     "text": "kita",
+     "start": 10.2,
+     "end": 10.4
+    },
+    {
+     "text": "berhasil",
+     "start": 10.4,
+     "end": 10.7333
+    },
+    {
+     "text": "nyolong.",
+     "start": 10.7333,
+     "end": 11.2833
+    }
+   ]
+  },
+  {
+   "start": 11.2833,
+   "end": 11.9667,
+   "words": [
+    {
+     "text": "Eh,",
+     "start": 11.2833,
+     "end": 11.4833
+    },
+    {
+     "text": "gak",
+     "start": 11.4833,
+     "end": 11.85
+    },
+    {
+     "text": "gak",
+     "start": 11.85,
+     "end": 11.9667
+    }
+   ]
+  },
+  {
+   "start": 11.9667,
+   "end": 12.45,
+   "words": [
+    {
+     "text": "pantas",
+     "start": 11.9667,
+     "end": 12.2
+    },
+    {
+     "text": "enggak",
+     "start": 12.2,
+     "end": 12.3333
+    },
+    {
+     "text": "sih",
+     "start": 12.3333,
+     "end": 12.45
+    }
+   ]
+  },
+  {
+   "start": 12.45,
+   "end": 12.9,
+   "words": [
+    {
+     "text": "ngomong",
+     "start": 12.45,
+     "end": 12.65
+    },
+    {
+     "text": "gitu?",
+     "start": 12.65,
+     "end": 12.9
+    }
+   ]
+  }
+ ]
+}
