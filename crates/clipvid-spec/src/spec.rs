@@ -1066,10 +1066,59 @@ mod tests {
         ClipSpec::load(&spec_path).expect("contoh spec Nyolong harus bisa di-parse")
     }
 
+    /// Media dir fixture untuk test yang memanggil `validate()` sampai
+    /// `is_ok()`: CI (checkout segar) TIDAK punya file media asli —
+    /// VOD multi-GB, outro .mp4, font, dan PNG watermark hidup di
+    /// `fase1-prototype/media/` (di luar repo, tidak bisa di-commit).
+    /// Fixture ini menyalin file captions ASLI dari contoh Nyolong
+    /// (satu-satunya file media yang isinya ikut divalidasi — cue
+    /// di-parse + dicek urutannya) dan membuat placeholder KOSONG untuk
+    /// semua file lain yang dirujuk spec — `validate()` hanya mengecek
+    /// keberadaannya (`is_file()`), bukan isinya. Jadi validasi numerik
+    /// dan captions tetap diuji dengan data asli, tanpa dependensi file
+    /// di luar repo.
+    ///
+    /// `tag` membedakan dir tiap test (nextest jalan paralel dalam
+    /// satu proses).
+    fn fixture_media_dir(spec: &ClipSpec, tag: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("clipvid-spec-test-{}-{tag}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("buat fixture media dir");
+        // Captions asli (repo) — disalin, bukan ditulis ulang.
+        let (_, real_media) = example_paths();
+        std::fs::copy(
+            real_media.join(&spec.captions.file),
+            dir.join(&spec.captions.file),
+        )
+        .expect("salin captions fixture");
+        // Placeholder kosong untuk semua file lain yang dirujuk spec.
+        let touch = |name: &str| {
+            if !name.trim().is_empty() {
+                let p = dir.join(name);
+                if !p.exists() {
+                    std::fs::write(&p, b"").expect("buat placeholder media");
+                }
+            }
+        };
+        touch(&spec.vod);
+        touch(&spec.captions.font_file);
+        touch(&spec.outro.file);
+        touch(&spec.watermark.file);
+        touch(&spec.banner.file);
+        touch(&spec.grain.file);
+        for b in &spec.bgm {
+            touch(&b.file);
+        }
+        for s in &spec.sfx {
+            touch(&s.file);
+        }
+        dir
+    }
+
     #[test]
     fn valid_nyolong_spec_passes() {
         let spec = load_example();
-        let (_, media_dir) = example_paths();
+        let media_dir = fixture_media_dir(&spec, "nyolong");
         let v = spec.validate(&media_dir);
         assert!(
             v.is_ok(),
@@ -1081,18 +1130,27 @@ mod tests {
         assert_eq!(spec.segments.len(), 3);
     }
 
-    /// Port ini setia pada Fase 1: tiap angka kunci sama dengan konstanta
-    /// `nyolong_clip.rs` (LAPORAN_FASE1 §2). Bila ada yang berubah, test ini
-    /// yang pertama berteriak — jangan ubah angka test tanpa mengukur ulang.
-    /// Spec pilot Nenek (Fase 4) + field gaya caption v5: field baru
-    /// ter-parse, validasi lolos, dan default gaya lama tetap berlaku untuk
-    /// spec Nyolong (tanpa field baru — lihat `spec_fidelity_matches_fase1`).
+    /// Field gaya caption v5: field baru ter-parse, validasi lolos, dan
+    /// default gaya lama tetap berlaku untuk spec Nyolong (tanpa field
+    /// baru — lihat `spec_fidelity_matches_fase1`).
+    ///
+    /// Nilai v5 di sini = nilai persis dari spec pilot Nenek (Fase 4:
+    /// hero 80px, skew 12°, word-gap 30px, hero "nenek-nenek"/"Seram.").
+    /// Test ini DULU membaca `fase4-pilot/pilot/clip.json` langsung —
+    /// file itu TIDAK bisa masuk repo (VOD-nya multi-GB + outro .mp4
+    /// hidup di luar repo), jadi di CI test selalu gagal dengan
+    /// "No such file". Sekarang field v5-nya diterapkan ke contoh
+    /// Nyolong (repo) — yang diuji tetap sama: parsing field baru +
+    /// validasi lolos + helper hero.
     #[test]
-    fn pilot_nenek_spec_with_v5_caption_fields_passes() {
-        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fase4-pilot/pilot");
-        let spec =
-            ClipSpec::load(&base.join("clip.json")).expect("spec pilot Nenek harus bisa di-parse");
-        let v = spec.validate(&base.join("media"));
+    fn v5_caption_fields_pass_and_validate() {
+        let mut spec = load_example();
+        spec.captions.hero_size = Some(80);
+        spec.captions.italic_skew_deg = 12.0;
+        spec.captions.word_gap = 30.0;
+        spec.captions.hero_words = vec!["nenek-nenek".into(), "Seram.".into()];
+        let media_dir = fixture_media_dir(&spec, "v5");
+        let v = spec.validate(&media_dir);
         assert!(
             v.is_ok(),
             "spec pilot harus lolos validasi, error: {:?} (warning: {:?})",
@@ -1113,6 +1171,9 @@ mod tests {
         assert_eq!(nyolong.captions.effective_hero_size(), 72);
     }
 
+    /// Port ini setia pada Fase 1: tiap angka kunci sama dengan konstanta
+    /// `nyolong_clip.rs` (LAPORAN_FASE1 §2). Bila ada yang berubah, test ini
+    /// yang pertama berteriak — jangan ubah angka test tanpa mengukur ulang.
     #[test]
     fn spec_fidelity_matches_fase1() {
         let spec = load_example();
