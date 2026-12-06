@@ -17,6 +17,7 @@
 //!   ditegakkan oleh skill + gerbang, bukan validator — supaya builder tetap
 //!   bisa dipakai untuk eksperimen ukuran lain bila Boss memerintahkan.
 
+use schemars::JsonSchema;
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 
@@ -24,6 +25,11 @@ use std::path::{Path, PathBuf};
 
 /// Durasi cross-dissolve antar-segmen, detik. `Overlap::Previous(0.5)`.
 pub const DISSOLVE_SEC: f64 = 0.5;
+
+/// Versi skema clip.json saat ini (roadmap §6). Spec tanpa field `schema`
+/// dianggap v1. Naikkan HANYA pada perubahan yang memecah kompatibilitas
+/// (field wajib baru / hapus / ubah tipe) — lihat `schemas/README.md`.
+pub const SCHEMA_VERSION: u32 = 1;
 
 /// Toleransi perbandingan float untuk nilai yang dibulatkan ke 4 desimal
 /// (semua waktu di spec ditulis dari frame/60 yang dibulatkan).
@@ -33,9 +39,20 @@ const EPS: f64 = 1e-3;
 
 /// Satu klip penuh. Field `_comment` / `note` diabaikan builder (untuk
 /// catatan manusia di JSON, karena JSON tidak punya komentar).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ClipSpec {
+    /// Versi skema clip.json (roadmap §6 — kebijakan versioning di
+    /// `schemas/README.md`). `None` (field tidak ada) = v1 — semua spec
+    /// produksi saat ini. Loader saat ini TIDAK menolak versi tak dikenal
+    /// (penolakan + `clip migrate` = pekerjaan terpisah); field ini hanya
+    /// dicatat + divalidasi JSON Schema.
+    #[serde(default)]
+    pub schema: Option<u32>,
+    /// URI skema JSON untuk file ini (mis. path `schemas/clip-spec.schema.json`
+    /// — dipakai editor untuk autocomplete; loader mengabaikannya).
+    #[serde(default, rename = "$schema")]
+    pub schema_uri: Option<String>,
     /// Slug klip, mis. "nyolong". Dipakai nama output default + run report.
     pub clip: String,
     /// Judul YouTube (metadata — TIDAK di-render ke video).
@@ -72,7 +89,7 @@ pub struct ClipSpec {
 /// Facecam PiP: crop dari VOD asli + posisi tampil + clip rect.
 /// `crop` bersifat dokumentasi (angka otoritatif = `display`, yang dihitung
 /// dari crop + skala di RENCANA klip); builder memakai `display` + `clip_rect`.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FacecamSpec {
     /// [x, y, w, h] kotak webcam dalam piksel VOD, mis. [1560, 820, 360, 180].
@@ -85,7 +102,7 @@ pub struct FacecamSpec {
 
 /// Gameplay utama (cover-fit). Sama seperti facecam: `display` + `clip_rect`
 /// yang dipakai builder; `crop` dokumentasi.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GameplaySpec {
     /// [x, y, w, h] crop gameplay dalam piksel VOD, mis. [350, 0, 845, 1080].
@@ -99,7 +116,7 @@ pub struct GameplaySpec {
 /// Satu segmen (scene). `scene_global_start` TIDAK disimpan — dihitung
 /// builder dari frame kumulatif (dikurangi 30f bila fade_in, karena
 /// `Overlap::Previous(0.5)` memperpanjang scene — LAPORAN_FASE1 §6.3).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SegmentSpec {
     pub name: String,
@@ -123,7 +140,7 @@ pub struct SegmentSpec {
     pub note: Option<String>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GradeSpec {
     pub sat: f64,
@@ -132,7 +149,7 @@ pub struct GradeSpec {
 }
 
 /// Push-in gameplay linear (S1 Nyolong: 1.00 -> 1.05, origin absolut).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct PushInSpec {
     pub from: f64,
@@ -142,7 +159,7 @@ pub struct PushInSpec {
 }
 
 /// Zoom-punch facecam (S3 Nyolong: snap 1.0 -> 1.12 di "Alhamdulillah").
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ZoomPunchSpec {
     pub scale: f64,
@@ -169,7 +186,7 @@ pub struct ZoomPunchSpec {
 /// Field `hero_words` / `hero_size` / `italic_skew_deg` / `word_gap`
 /// mengaktifkan gaya itu; tanpa mereka (default) caption tetap gaya lama
 /// (tegak, 1 ukuran, fill datar) supaya spec lama tetap me-render sama.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CaptionsSpec {
     /// File word-track JSON di media dir, mis. "nyolong_words.captions.json".
@@ -235,7 +252,7 @@ impl CaptionsSpec {
     }
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, JsonSchema)]
 pub enum CaptionMode {
     Highlight,
     Karaoke,
@@ -243,14 +260,14 @@ pub enum CaptionMode {
     Word,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq)]
+#[derive(Debug, Clone, Copy, Deserialize, PartialEq, JsonSchema)]
 pub enum CaptionClock {
     Global,
     Scene,
 }
 
 /// Satu track BGM (bagian hook/setup/tarung).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BgmSpec {
     pub file: String,
@@ -265,7 +282,7 @@ pub struct BgmSpec {
 
 /// Ducking BGM. `depth` = `Ducking { depth_db }` (mis. -6 dB);
 /// `under_voice` = `duck_under_voice()` (-12 dB default fframes).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(tag = "type", deny_unknown_fields)]
 pub enum DuckSpec {
     #[serde(rename = "none")]
@@ -278,7 +295,7 @@ pub enum DuckSpec {
 
 /// Satu SFX pada frame impact (onset 1-2f LEBIH AWAL dari kontak visual —
 /// pelajaran Tawuran v2b/v2c: onset burst = kontak).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SfxSpec {
     pub file: String,
@@ -288,7 +305,7 @@ pub struct SfxSpec {
 }
 
 /// Semua VFX overlay (data-driven; animasinya perilaku tetap builder).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VfxSpec {
     /// Gaya bersama semua sticker (satu jenis sticker per klip).
@@ -303,7 +320,7 @@ pub struct VfxSpec {
     pub gold_flash: Option<GoldFlashSpec>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StickerStyle {
     pub w: f64,
@@ -326,7 +343,7 @@ pub struct StickerStyle {
     pub corner_radius: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct StickerSpec {
     pub text: String,
@@ -338,7 +355,7 @@ pub struct StickerSpec {
     pub until_frame: usize,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BadgeSpec {
     pub text: String,
@@ -363,7 +380,7 @@ pub struct BadgeSpec {
     pub corner_radius: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct CashPopSpec {
     pub text: String,
@@ -382,7 +399,7 @@ pub struct CashPopSpec {
 }
 
 /// Flash emas radial di satu frame (mis. "Alhamdulillah" clip 568).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GoldFlashSpec {
     pub frame: usize,
@@ -392,7 +409,7 @@ pub struct GoldFlashSpec {
 }
 
 /// Gambar overlay full-frame (watermark) pada rentang frame.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OverlaySpec {
     pub file: String,
@@ -401,7 +418,7 @@ pub struct OverlaySpec {
 }
 
 /// Banner (watermark resmi) — gambar di satu strip horizontal.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct BannerSpec {
     pub file: String,
@@ -411,7 +428,7 @@ pub struct BannerSpec {
     pub height: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct GrainSpec {
     pub file: String,
@@ -420,7 +437,7 @@ pub struct GrainSpec {
 
 /// Tepi torn-cut putih di bawah facecam (poligon jagged — titik-titik
 /// eksak disimpan sebagai data, bukan ditebak prosedural).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct TornCutSpec {
     /// Titik poligon "x,y x,y ..." (termasuk penutup bawah).
@@ -429,7 +446,7 @@ pub struct TornCutSpec {
     pub until_frame: usize,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct VignetteSpec {
     pub cx: f64,
@@ -441,7 +458,7 @@ pub struct VignetteSpec {
     pub max_opacity: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct OutroSpec {
     pub file: String,
@@ -455,19 +472,19 @@ pub struct OutroSpec {
 /// Isi file word-track JSON (`cues[]` dari VTT asli). Voice chunks untuk
 /// ducking DINAMIS diturunkan dari cue di sini — BUKAN di-hardcode di spec
 /// (terbukti: 11 cue Nyolong == 11 CHUNKS hardcode Fase 1, persis).
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct CaptionsFile {
     pub cues: Vec<Cue>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct Cue {
     pub start: f64,
     pub end: f64,
     pub words: Vec<CueWord>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct CueWord {
     pub text: String,
     pub start: f64,
@@ -680,32 +697,32 @@ impl ClipSpec {
                     ),
                 );
             }
-            if let Some(pu) = &seg.push_in {
-                if pu.from <= 0.0 || pu.to <= 0.0 {
-                    err(&mut v, format!("{p}.push_in: skala harus > 0"));
-                }
+            if let Some(pu) = &seg.push_in
+                && (pu.from <= 0.0 || pu.to <= 0.0)
+            {
+                err(&mut v, format!("{p}.push_in: skala harus > 0"));
             }
-            if let Some(zp) = &seg.zoom_punch {
-                if zp.scale <= 0.0 || zp.snap_at < 0.0 || zp.hold_until <= zp.snap_at {
-                    err(&mut v, format!("{p}.zoom_punch: parameter tidak valid"));
-                }
-            }
-        }
-        if let Some(first) = self.segments.first() {
-            if first.fade_in {
-                err(
-                    &mut v,
-                    "segments[0].fade_in: segmen pertama tidak boleh fade_in (tidak ada scene sebelumnya untuk dissolve)".into(),
-                );
+            if let Some(zp) = &seg.zoom_punch
+                && (zp.scale <= 0.0 || zp.snap_at < 0.0 || zp.hold_until <= zp.snap_at)
+            {
+                err(&mut v, format!("{p}.zoom_punch: parameter tidak valid"));
             }
         }
-        if let Some(last) = self.segments.last() {
-            if last.fade_out {
-                err(
-                    &mut v,
-                    "segments[-1].fade_out: segmen terakhir tidak boleh fade_out (outro langsung setelahnya — fade akan menghitamkan sebelum outro)".into(),
-                );
-            }
+        if let Some(first) = self.segments.first()
+            && first.fade_in
+        {
+            err(
+                &mut v,
+                "segments[0].fade_in: segmen pertama tidak boleh fade_in (tidak ada scene sebelumnya untuk dissolve)".into(),
+            );
+        }
+        if let Some(last) = self.segments.last()
+            && last.fade_out
+        {
+            err(
+                &mut v,
+                "segments[-1].fade_out: segmen terakhir tidak boleh fade_out (outro langsung setelahnya — fade akan menghitamkan sebelum outro)".into(),
+            );
         }
         for w in self.segments.windows(2) {
             if w[0].voice_window[1] > w[1].voice_window[0] + EPS {
@@ -754,10 +771,10 @@ impl ClipSpec {
             );
         }
         // Gaya caption v5 (field baru — default = gaya lama, tetap valid).
-        if let Some(hs) = cap.hero_size {
-            if !(10..=200).contains(&hs) {
-                err(&mut v, format!("captions.hero_size: {hs} di luar 10..=200"));
-            }
+        if let Some(hs) = cap.hero_size
+            && !(10..=200).contains(&hs)
+        {
+            err(&mut v, format!("captions.hero_size: {hs} di luar 10..=200"));
         }
         if !(0.0..=30.0).contains(&cap.italic_skew_deg) {
             err(
@@ -812,10 +829,10 @@ impl ClipSpec {
             if b.fade_in < 0.0 || b.fade_out < 0.0 || b.fade_in + b.fade_out >= (b.end - b.start) {
                 err(&mut v, format!("{p}: fade_in/fade_out tidak valid"));
             }
-            if let DuckSpec::Depth { db } = b.duck {
-                if !(-30.0..=0.0).contains(&db) {
-                    err(&mut v, format!("{p}.duck.db: {db} di luar -30..=0"));
-                }
+            if let DuckSpec::Depth { db } = b.duck
+                && !(-30.0..=0.0).contains(&db)
+            {
+                err(&mut v, format!("{p}.duck.db: {db} di luar -30..=0"));
             }
         }
 
@@ -891,10 +908,10 @@ impl ClipSpec {
                 err(&mut v, "vfx.cash_pop: pop/out_frame di luar klip".into());
             }
         }
-        if let Some(g) = &self.vfx.gold_flash {
-            if g.frame >= self.total_frames || !(0.0..=1.0).contains(&g.peak) {
-                err(&mut v, "vfx.gold_flash: frame/peak tidak valid".into());
-            }
+        if let Some(g) = &self.vfx.gold_flash
+            && (g.frame >= self.total_frames || !(0.0..=1.0).contains(&g.peak))
+        {
+            err(&mut v, "vfx.gold_flash: frame/peak tidak valid".into());
         }
 
         // Overlay / grain / torn-cut / vignette / outro.

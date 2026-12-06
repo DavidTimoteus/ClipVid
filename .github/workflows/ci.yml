@@ -29,17 +29,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toolchain Rust (pin rust-toolchain.toml)
+      # dtolnay/rust-toolchain@master WAJIB diberi input `toolchain` eksplisit:
+      # tanpa itu langkah ini langsung gagal "'toolchain' is a required input"
+      # (run 47679817988, 6 Des 2026) — action TIDAK membaca rust-toolchain.toml.
+      # Nilai 1.100.1 HARUS sama dengan rust-toolchain.toml (channel + components).
+      - name: Toolchain Rust (1.100.1 = rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: clippy, rustfmt
 
       - name: cargo fmt --check (clipvid-spec)
         run: cargo fmt --check -p clipvid-spec
 
       - name: cargo clippy (clipvid-spec)
-        # Tanpa `-D warnings` untuk sekarang: 7x `collapsible_if` masih ada
-        # di crates/clipvid-spec/src/spec.rs (milik agen kode, bukan CI).
-        # Aktifkan `-D warnings` setelah peringatan itu dibersihkan.
-        run: cargo clippy -p clipvid-spec
+        # `-D warnings` aktif sejak 7 Des 2026: 7x `collapsible_if` di
+        # crates/clipvid-spec/src/spec.rs sudah dibersihkan (let-chain, P0-1).
+        run: cargo clippy -p clipvid-spec -- -D warnings
 
       - name: Install cargo-deny
         uses: taiki-e/install-action@cargo-deny
@@ -49,6 +55,11 @@ jobs:
         # Zlib/ISC/OFL (audit §5). Binary `clip` terikat GPL (fframes
         # libav-agree-gpl + x264), jadi GPL-3.0 WAJIB ada di daftar.
         run: cargo deny check licenses
+
+      - name: cargo deny check sources
+        # Hanya dua fork DavidTimoteus yang boleh jadi sumber git
+        # (deny.toml [sources], P0-2) — cegah git dep lain menyelinap.
+        run: cargo deny check sources
 
       - name: Install shellcheck
         run: sudo apt-get update && sudo apt-get install -y shellcheck
@@ -70,8 +81,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Toolchain Rust (pin rust-toolchain.toml)
+      # Lihat catatan di job lint: input `toolchain` eksplisit WAJIB
+      # (run 47679817988 gagal tanpa itu).
+      - name: Toolchain Rust (1.100.1 = rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: clippy, rustfmt
 
       - name: Install cargo-nextest
         # Roadmap terpadu §5.2: nextest memisahkan tes cepat/lambat; tes

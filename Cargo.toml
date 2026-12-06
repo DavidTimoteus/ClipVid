@@ -15,8 +15,9 @@
 # gagal. JANGAN aktifkan sebelum build ffmpeg-sys bersih (audit §4.3).
 #
 # Fork: fframes rev 8a151fc9… (rev dasar 779928ac + Fix A ceiling limiter
-# -4.5 dBFS); ffmpeg-sys-fframes di-patch ke fork branch `fframes`
-# (commit d4ca8b80…, patch --no-same-owner). Lihat PATCH_WIRING.md.
+# -4.5 dBFS); ffmpeg-sys-fframes di-patch ke fork rev d4ca8b80b4d61eaa…
+# (patch --no-same-owner; P0-2 7 Des 2026 — branch `fframes` diganti rev
+# supaya build bisa diulang persis). Lihat PATCH_WIRING.md.
 
 [workspace]
 resolver = "3"
@@ -45,10 +46,17 @@ license = "GPL-3.0-or-later"
 fframes = { git = "https://github.com/DavidTimoteus/fframes", rev = "8a151fc9bcc9f26a61c642f394f5f8d7b5734148", features = ["cli", "captions", "compile-time-svgtree", "h264", "libav-agree-gpl", "build-portable"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# JSON Schema dari tipe Rust (roadmap §6, 7 Des 2026): derive JsonSchema di
+# clipvid-spec / clipvid-gates / clipvid-thumbnail; generator = test
+# `gen_schemas` tiap crate -> schemas/*.schema.json. Pin eksak (=1.2.3):
+# schemars 1.x butuh serde ^1.0.219 — cocok dengan pin serde =1.0.220
+# clipvid-thumbnail; JANGAN naikkan tanpa cek pin itu dulu.
+schemars = { version = "=1.2.3" }
+insta = { version = "1", features = ["json"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 
 [patch.crates-io]
-ffmpeg-sys-fframes = { git = "https://github.com/DavidTimoteus/rust-ffmpeg-sys", branch = "fframes" }
+ffmpeg-sys-fframes = { git = "https://github.com/DavidTimoteus/rust-ffmpeg-sys", rev = "d4ca8b80b4d61eaae879f57316bca300e0b9d479" }
 
 [profile.release]
 opt-level = 3

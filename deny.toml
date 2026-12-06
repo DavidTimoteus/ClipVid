@@ -1,0 +1,55 @@
+# cargo-deny — allowlist lisensi (audit ClipVid v2 §5).
+#
+# Binary `clip` terikat GPL: fframes dipakai dengan fitur
+# `libav-agree-gpl` + `h264` (x264), jadi GPL-3.0 WAJIB ada di daftar.
+# Sisanya lisensi permissive yang dipakai dependensi workspace.
+# OFL = SIL Open Font License (font Kanit/Anton, bila masuk via dependensi).
+#
+# DIVALIDASI 7 Des 2026 (P0-1) dengan `cargo deny check licenses`
+# (cargo-deny 0.22.3) terhadap pohon dependensi aktual — 28 error awal,
+# semuanya lisensi permissive yang memang ada di pohon:
+# - Unicode-3.0: keluarga icu_* (icu_collections/locid/normalizer/
+#   properties + data, 19 crate) + 2 crate "(MIT OR Apache-2.0) AND
+#   Unicode-3.0" — OSI approved, data Unicode.
+# - MPL-2.0: colored 2.2.0, svgr/usvgr 0.50.3 — OSI approved, copyleft
+#   lemah (file-level), kompatibel dengan binary GPL.
+# - CDLA-Permissive-2.0: webpki-roots 0.26.11 + 1.0.9 (data sertifikat
+#   root) — lisensi data permissive.
+# - WTFPL: ffmpeg-sys-fframes 9.0.0 (fork sendiri, rev d4ca8b80) —
+#   public-domain-equivalent.
+# - NCSA: libfuzzer-sys 0.4.13 (via rav1e -> ravif -> image) — OSI
+#   approved, gaya BSD.
+# TIDAK ditambah (lolos lewat alternatif OR yang sudah diizinkan):
+# Unlicense, CC0-1.0, 0BSD, BSL-1.0, "Apache-2.0 WITH LLVM-exception".
+# Peringatan "license-not-encountered" untuk GPL-3.0 + OFL-1.1 adalah
+# benign (tidak ada crate yang memakai keduanya saat ini; keduanya
+# sengaja dipertahankan — GPL-3.0 karena binary terikat GPL, OFL-1.1
+# untuk font bila masuk nanti).
+
+# Sumber git yang diizinkan (P0-2, 7 Des 2026): hanya dua fork milik
+# DavidTimoteus. crates.io tetap sumber default untuk semua crate lain.
+# Bila fork baru ditambahkan, tambah di sini + di [patch.crates-io]
+# Cargo.toml dengan alasan tercatat — jangan pakai wildcard.
+[sources]
+allow-git = [
+  "https://github.com/DavidTimoteus/fframes",
+  "https://github.com/DavidTimoteus/rust-ffmpeg-sys",
+]
+
+[licenses]
+allow = [
+  "GPL-3.0",
+  "GPL-3.0-or-later",
+  "MIT",
+  "Apache-2.0",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "Zlib",
+  "ISC",
+  "OFL-1.1",
+  "Unicode-3.0",
+  "MPL-2.0",
+  "CDLA-Permissive-2.0",
+  "WTFPL",
+  "NCSA",
+]
