@@ -84,8 +84,8 @@ fn md5_of(path: &Path) -> Result<String, String> {
 
 /// Baca dimensi PNG dari header IHDR (tanpa dependensi eksternal).
 fn png_dimensions(path: &Path) -> Result<(u32, u32), String> {
-    let bytes = std::fs::read(path)
-        .map_err(|e| format!("gagal membaca {}: {e}", path.display()))?;
+    let bytes =
+        std::fs::read(path).map_err(|e| format!("gagal membaca {}: {e}", path.display()))?;
     if bytes.len() < 33 {
         return Err(format!("{}: terlalu kecil untuk PNG", path.display()));
     }
@@ -170,10 +170,7 @@ fn outdir_tag(path: &Path) -> String {
 /// Bandingkan dua gates_report.json secara kanonik (setelah buang
 /// `elapsed_s`). Mengembalikan Ok(true) bila identik, Ok(false) + daftar
 /// gerbang yang berbeda bila tidak.
-pub fn reports_match(
-    a_path: &Path,
-    b_path: &Path,
-) -> Result<(bool, Vec<String>), String> {
+pub fn reports_match(a_path: &Path, b_path: &Path) -> Result<(bool, Vec<String>), String> {
     let a_raw = std::fs::read_to_string(a_path)
         .map_err(|e| format!("gagal membaca {}: {e}", a_path.display()))?;
     let b_raw = std::fs::read_to_string(b_path)
@@ -242,8 +239,7 @@ pub fn reports_match(
 // `clip gates`
 // ---------------------------------------------------------------------------
 
-const GATES_DIR_DEFAULT: &str =
-    "/home/hatch/workspace/motion-klip/super-engine-rust/fase2-gates";
+const GATES_DIR_DEFAULT: &str = "/home/hatch/workspace/motion-klip/super-engine-rust/fase2-gates";
 
 fn gates_usage() -> &'static str {
     "Pakai: clip gates --spec <gates-spec.json> [--out <dir>] [--gates G1,G2] [--gates-dir <dir>] [--gates-native G1,G2,G3,G4,G5,G6,G6b,G7,G8,G9,G10]\n\n  Memanggil fase2-gates/run_gates.py via subprocess, meneruskan exit\n  code yang sama, lalu mencetak ringkasan dari gates_report.json.\n  --out default: <fase2-gates>/results/<nama-spec>-<waktu> (sama seperti\n  run_gates.py langsung). --gates-dir default: $CLIPVID_GATES_DIR atau\n  /home/hatch/workspace/motion-klip/super-engine-rust/fase2-gates.\n  --gates-native (Fase 5b): gerbang yang jalan NATIVE di Rust; yang\n  tidak disebut tetap fallback Python. Tanpa flag ini = perilaku 5a\n  (semua Python). Gerbang native stage 3: SEMUA 11 (G1,G2,G3,G4,G5,G6,G6b,G7,G8,G9,G10)."
@@ -282,19 +278,11 @@ fn parse_gates_args(args: &[String]) -> Result<GatesArgs, String> {
             }
             "--gates-native" => {
                 i += 1;
-                gates_native = Some(
-                    args.get(i)
-                        .cloned()
-                        .ok_or("--gates-native butuh nilai")?,
-                );
+                gates_native = Some(args.get(i).cloned().ok_or("--gates-native butuh nilai")?);
             }
             "--gates-dir" => {
                 i += 1;
-                gates_dir = Some(
-                    args.get(i)
-                        .cloned()
-                        .ok_or("--gates-dir butuh nilai")?,
-                );
+                gates_dir = Some(args.get(i).cloned().ok_or("--gates-dir butuh nilai")?);
             }
             other => return Err(format!("argumen tidak dikenal: {other}")),
         }
@@ -441,7 +429,10 @@ pub fn run_gates(args: &[String]) -> ExitCode {
         return ExitCode::from(2);
     }
     if !file_exists(&parsed.spec) {
-        eprintln!("error: gates spec tidak ditemukan: {}", parsed.spec.display());
+        eprintln!(
+            "error: gates spec tidak ditemukan: {}",
+            parsed.spec.display()
+        );
         return ExitCode::from(2);
     }
     let spec_text = match std::fs::read_to_string(&parsed.spec) {
@@ -454,7 +445,10 @@ pub fn run_gates(args: &[String]) -> ExitCode {
     let spec_json: serde_json::Value = match serde_json::from_str(&spec_text) {
         Ok(v) => v,
         Err(e) => {
-            eprintln!("error: spec bukan JSON valid {}: {e}", parsed.spec.display());
+            eprintln!(
+                "error: spec bukan JSON valid {}: {e}",
+                parsed.spec.display()
+            );
             return ExitCode::from(2);
         }
     };
@@ -480,7 +474,10 @@ pub fn run_gates(args: &[String]) -> ExitCode {
                 .output()
                 .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
                 .unwrap_or_else(|_| "unknown".to_string());
-            parsed.gates_dir.join("results").join(format!("{stem}-{ts}"))
+            parsed
+                .gates_dir
+                .join("results")
+                .join(format!("{stem}-{ts}"))
         }
     };
     if let Err(e) = std::fs::create_dir_all(&outdir) {
@@ -525,10 +522,7 @@ pub fn run_gates(args: &[String]) -> ExitCode {
         match std::fs::read_to_string(&report_path) {
             Ok(text) => match serde_json::from_str::<serde_json::Value>(&text) {
                 Ok(rep) => {
-                    let verdict = rep
-                        .get("verdict")
-                        .and_then(|v| v.as_str())
-                        .unwrap_or("?");
+                    let verdict = rep.get("verdict").and_then(|v| v.as_str()).unwrap_or("?");
                     let np = rep.get("gates_pass").and_then(|v| v.as_u64()).unwrap_or(0);
                     let nt = rep.get("gates_total").and_then(|v| v.as_u64()).unwrap_or(0);
                     let md5 = rep
@@ -610,11 +604,17 @@ fn run_gates_hybrid(
         None => ALL_GATES.to_vec(),
     };
     if wanted.is_empty() {
-        eprintln!("error: --gates tidak berisi gerbang yang dikenal (pilih dari G1,G2,G3,G4,G5,G6,G6b,G7,G8,G9,G10)");
+        eprintln!(
+            "error: --gates tidak berisi gerbang yang dikenal (pilih dari G1,G2,G3,G4,G5,G6,G6b,G7,G8,G9,G10)"
+        );
         return ExitCode::from(2);
     }
     let mut native_req: Vec<&str> = vec![];
-    for g in native_list.split(',').map(|s| s.trim()).filter(|s| !s.is_empty()) {
+    for g in native_list
+        .split(',')
+        .map(|s| s.trim())
+        .filter(|s| !s.is_empty())
+    {
         if !is_native(g) {
             eprintln!(
                 "error: --gates-native: {g} belum native di stage 3 (native: {})",
@@ -655,10 +655,7 @@ fn run_gates_hybrid(
     let mut native_by_id: BTreeMap<String, serde_json::Value> = BTreeMap::new();
     let mut native_stats = (0usize, 0usize);
     if !native_wanted.is_empty() {
-        println!(
-            "[clip gates] native (Rust): {}",
-            native_wanted.join(",")
-        );
+        println!("[clip gates] native (Rust): {}", native_wanted.join(","));
         let t0 = Instant::now();
         let run = native_runner::run_native(&typed, &native_wanted, &workdir);
         native_stats = (run.ffmpeg_invocations, run.frames_extracted);
@@ -673,7 +670,9 @@ fn run_gates_hybrid(
                 r.id,
                 r.name,
                 r.summary,
-                r.elapsed_s.map(|e| format!("{e:.1}")).unwrap_or_else(|| "?".to_string())
+                r.elapsed_s
+                    .map(|e| format!("{e:.1}"))
+                    .unwrap_or_else(|| "?".to_string())
             );
             native_by_id.insert(r.id.clone(), r.to_json());
         }
@@ -769,7 +768,11 @@ fn run_gates_hybrid(
         .iter()
         .filter(|r| r.get("status").and_then(|s| s.as_str()) == Some("PASS"))
         .count();
-    let verdict = if n_pass == results.len() { "PASS" } else { "FAIL" };
+    let verdict = if n_pass == results.len() {
+        "PASS"
+    } else {
+        "FAIL"
+    };
     let render = typed.render.clone();
     let render_md5 = match md5_of(Path::new(&render)) {
         Ok(m) => m,
@@ -810,10 +813,7 @@ fn run_gates_hybrid(
         "results": results,
     });
     let report_path = outdir.join("gates_report.json");
-    if let Err(e) = std::fs::write(
-        &report_path,
-        serde_json::to_string_pretty(&report).unwrap(),
-    ) {
+    if let Err(e) = std::fs::write(&report_path, serde_json::to_string_pretty(&report).unwrap()) {
         eprintln!("error: gagal menulis {}: {e}", report_path.display());
         return ExitCode::from(2);
     }
@@ -829,9 +829,7 @@ fn run_gates_hybrid(
         .and_then(|r| r.as_array())
         .map(|arr| {
             arr.iter()
-                .filter(|r| {
-                    r.get("margin_band").and_then(|v| v.as_str()) == Some("kritis")
-                })
+                .filter(|r| r.get("margin_band").and_then(|v| v.as_str()) == Some("kritis"))
                 .filter_map(|r| r.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()))
                 .collect()
         })
@@ -880,17 +878,29 @@ fn run_gates_hybrid(
 /// tabel ringkas, lalu per gerbang + checks + notes). Detail check
 /// dicetak sebagai JSON ringkas (Python mencetak repr dict — isinya
 /// sama, formatnya sedikit berbeda; yang kanonik adalah .json).
-fn write_gates_report_md(
-    report: &serde_json::Value,
-    path: &Path,
-) -> Result<(), String> {
+pub(crate) fn write_gates_report_md(report: &serde_json::Value, path: &Path) -> Result<(), String> {
     let clip = report.get("clip").and_then(|v| v.as_str()).unwrap_or("?");
-    let verdict = report.get("verdict").and_then(|v| v.as_str()).unwrap_or("?");
-    let n_pass = report.get("gates_pass").and_then(|v| v.as_u64()).unwrap_or(0);
-    let n_total = report.get("gates_total").and_then(|v| v.as_u64()).unwrap_or(0);
-    let elapsed = report.get("elapsed_s").and_then(|v| v.as_f64()).unwrap_or(0.0);
+    let verdict = report
+        .get("verdict")
+        .and_then(|v| v.as_str())
+        .unwrap_or("?");
+    let n_pass = report
+        .get("gates_pass")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let n_total = report
+        .get("gates_total")
+        .and_then(|v| v.as_u64())
+        .unwrap_or(0);
+    let elapsed = report
+        .get("elapsed_s")
+        .and_then(|v| v.as_f64())
+        .unwrap_or(0.0);
     let render = report.get("render").and_then(|v| v.as_str()).unwrap_or("?");
-    let md5 = report.get("render_md5").and_then(|v| v.as_str()).unwrap_or("?");
+    let md5 = report
+        .get("render_md5")
+        .and_then(|v| v.as_str())
+        .unwrap_or("?");
     let mut md = vec![
         format!("# Hasil gates — {clip}"),
         format!("**Verdik: {verdict} ({n_pass}/{n_total} PASS)** — {elapsed} dtk"),
@@ -1154,7 +1164,10 @@ pub fn run_thumbnail(args: &[String]) -> ExitCode {
     let spec: ThumbnailSpec = match serde_json::from_str(&spec_text) {
         Ok(s) => s,
         Err(e) => {
-            eprintln!("error: thumbnail.json tidak valid {}: {e}", spec_path.display());
+            eprintln!(
+                "error: thumbnail.json tidak valid {}: {e}",
+                spec_path.display()
+            );
             return ExitCode::from(2);
         }
     };
@@ -1230,9 +1243,7 @@ pub fn run_thumbnail(args: &[String]) -> ExitCode {
     if file_exists(&face_hd) {
         match md5_of(&face_hd) {
             Ok(m) if m == spec.facecam.asset_hd_md5 => {
-                println!(
-                    "[clip thumbnail] upscale: SKIP — aset HD sudah ada, md5 cocok ({m})"
-                );
+                println!("[clip thumbnail] upscale: SKIP — aset HD sudah ada, md5 cocok ({m})");
             }
             Ok(m) => {
                 eprintln!(
@@ -1253,12 +1264,20 @@ pub fn run_thumbnail(args: &[String]) -> ExitCode {
         }
     }
     // Gameplay + aset bersama + builder per format.
-    check_file("gameplay.asset", &work_dir.join(&spec.gameplay.asset), &mut missing);
+    check_file(
+        "gameplay.asset",
+        &work_dir.join(&spec.gameplay.asset),
+        &mut missing,
+    );
     for (name, rel) in &spec.assets {
         check_file(&format!("assets.{name}"), Path::new(rel), &mut missing);
     }
     for (fmt, f) in &spec.formats {
-        check_file(&format!("formats.{fmt}.builder"), &work_dir.join(&f.builder), &mut missing);
+        check_file(
+            &format!("formats.{fmt}.builder"),
+            &work_dir.join(&f.builder),
+            &mut missing,
+        );
     }
     // Python sistem untuk builder (numpy + PIL saja, tanpa cv2/torch).
     let py_probe = Command::new(&spec.python)
@@ -1313,17 +1332,14 @@ pub fn run_thumbnail(args: &[String]) -> ExitCode {
             }
             Ok(_) => {}
         }
-        println!("[clip thumbnail] {fmt}: builder selesai {:.1} dtk", dt.as_secs_f64());
+        println!(
+            "[clip thumbnail] {fmt}: builder selesai {:.1} dtk",
+            dt.as_secs_f64()
+        );
         // --- 4. Audit output: file ada, dimensi PNG benar, md5 cocok ---
         match validate_thumbnail_output(&out_path, f) {
             Ok((size_b, md5)) => {
-                rows.push((
-                    fmt.clone(),
-                    f.output.clone(),
-                    size_b,
-                    md5,
-                    "OK".to_string(),
-                ));
+                rows.push((fmt.clone(), f.output.clone(), size_b, md5, "OK".to_string()));
             }
             Err(e) => {
                 eprintln!("[clip thumbnail] {fmt}: VALIDASI GAGAL: {e}");
@@ -1367,7 +1383,6 @@ const FASE5C_DIR_DEFAULT: &str =
 /// dylib ONNX Runtime yang dipakai semua parity Tahap 1–4.
 /// Dipakai bila `ORT_DYLIB_PATH` belum di-set di env (jangan timpa yang sudah ada).
 const ORT_DYLIB_DEFAULT: &str = "/home/hatch/workspace/motion-klip/rembg-venv/lib/python3.12/site-packages/onnxruntime/capi/libonnxruntime.so.1.32.0";
-
 
 /// Direktori models/ thumbnail native di layout workspace:
 /// <ws>/crates/clipvid-thumbnail/models (symlink ke fase5c-thumbnail/models).
@@ -1463,8 +1478,8 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
     let run_dir = spec_dir.join("work/tahap5/run-native");
     // (CLIPVID_FASE5C_DIR kini dibaca langsung di resolusi bin_dir/models_dir
     // di bawah — tidak ada lagi variabel fase5c_dir.)
-    let ort_dylib = std::env::var("ORT_DYLIB_PATH")
-        .unwrap_or_else(|_| ORT_DYLIB_DEFAULT.to_string());
+    let ort_dylib =
+        std::env::var("ORT_DYLIB_PATH").unwrap_or_else(|_| ORT_DYLIB_DEFAULT.to_string());
     let mut report_steps: Vec<serde_json::Value> = vec![];
 
     // --- Preflight native (fail-fast, SEBELUM kerja — SPEC §2.3) ---
@@ -1491,7 +1506,10 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
     for b in ["cutout", "upscale", "gfpgan", "thumbnail"] {
         let p = bin_dir.join(b);
         if !is_executable(&p) {
-            missing.push(format!("binary native tidak ada/bukan executable: {}", p.display()));
+            missing.push(format!(
+                "binary native tidak ada/bukan executable: {}",
+                p.display()
+            ));
         }
     }
     // Model ONNX di crates/clipvid-thumbnail/models/ (symlink ke
@@ -1523,27 +1541,21 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
     let asset_raw_md5 = match &spec.facecam.asset_raw_md5 {
         Some(m) => m.clone(),
         None => {
-            missing.push(
-                "facecam.asset_raw_md5 wajib di mode native (Lampiran B)".to_string(),
-            );
+            missing.push("facecam.asset_raw_md5 wajib di mode native (Lampiran B)".to_string());
             String::new()
         }
     };
     let cutout_model = match &spec.facecam.cutout_model {
         Some(m) => m.clone(),
         None => {
-            missing.push(
-                "facecam.cutout_model wajib di mode native (Lampiran B)".to_string(),
-            );
+            missing.push("facecam.cutout_model wajib di mode native (Lampiran B)".to_string());
             String::new()
         }
     };
     let cutout_model_md5 = match &spec.facecam.cutout_model_md5 {
         Some(m) => m.clone(),
         None => {
-            missing.push(
-                "facecam.cutout_model_md5 wajib di mode native (Lampiran B)".to_string(),
-            );
+            missing.push("facecam.cutout_model_md5 wajib di mode native (Lampiran B)".to_string());
             String::new()
         }
     };
@@ -1563,7 +1575,11 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         }
     }
     if !cutout_model.is_empty() {
-        check_file("facecam.cutout_model", Path::new(&cutout_model), &mut missing);
+        check_file(
+            "facecam.cutout_model",
+            Path::new(&cutout_model),
+            &mut missing,
+        );
     }
     // Aset mentah + md5-nya.
     let raw_path = work_dir.join(&asset_raw);
@@ -1609,7 +1625,11 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
     // Aset HD pinned (referensi/fallback) + md5-nya — tetap dicek walau
     // tidak dipakai sebagai input (SPEC §2.3 butir 6).
     let face_hd = work_dir.join(&spec.facecam.asset_hd);
-    check_file("facecam.asset_hd (pinned, referensi)", &face_hd, &mut missing);
+    check_file(
+        "facecam.asset_hd (pinned, referensi)",
+        &face_hd,
+        &mut missing,
+    );
     if file_exists(&face_hd) {
         match md5_of(&face_hd) {
             Ok(m) if m == spec.facecam.asset_hd_md5 => {
@@ -1632,7 +1652,11 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         }
     }
     // Gameplay + aset bersama (sama seperti preflight 5a).
-    check_file("gameplay.asset", &work_dir.join(&spec.gameplay.asset), &mut missing);
+    check_file(
+        "gameplay.asset",
+        &work_dir.join(&spec.gameplay.asset),
+        &mut missing,
+    );
     for (name, rel) in &spec.assets {
         check_file(&format!("assets.{name}"), Path::new(rel), &mut missing);
     }
@@ -1665,7 +1689,10 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
             &rp,
             serde_json::to_string_pretty(&report).unwrap_or_default(),
         ) {
-            eprintln!("[clip thumbnail] native: peringatan: gagal tulis {}: {e}", rp.display());
+            eprintln!(
+                "[clip thumbnail] native: peringatan: gagal tulis {}: {e}",
+                rp.display()
+            );
         }
     };
 
@@ -1700,10 +1727,16 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         &mut report_steps,
         &[
             ("mask.png".to_string(), mask_png.clone()),
-            ("face_kartu_cutout_native.png".to_string(), cutout_png.clone()),
+            (
+                "face_kartu_cutout_native.png".to_string(),
+                cutout_png.clone(),
+            ),
         ],
     ) {
-        Ok(dt) => println!("[clip thumbnail] native cutout selesai {:.1} dtk", dt.as_secs_f64()),
+        Ok(dt) => println!(
+            "[clip thumbnail] native cutout selesai {:.1} dtk",
+            dt.as_secs_f64()
+        ),
         Err(code) => {
             eprintln!("[clip thumbnail] native cutout GAGAL (exit {code}) — berhenti");
             write_report("FAIL", &report_steps);
@@ -1716,7 +1749,10 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
     let step2 = vec![
         upscale_bin.display().to_string(),
         "--model".to_string(),
-        models_dir.join("RealESRGAN_x2plus.onnx").display().to_string(),
+        models_dir
+            .join("RealESRGAN_x2plus.onnx")
+            .display()
+            .to_string(),
         "--rgba".to_string(),
         "--tile".to_string(),
         "200".to_string(),
@@ -1736,11 +1772,17 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         "upscale",
         &mut report_steps,
         &[
-            ("kartu390_realesrgan2x_native.png".to_string(), re_png.clone()),
+            (
+                "kartu390_realesrgan2x_native.png".to_string(),
+                re_png.clone(),
+            ),
             ("alpha2.png".to_string(), alpha2_png.clone()),
         ],
     ) {
-        Ok(dt) => println!("[clip thumbnail] native upscale selesai {:.1} dtk", dt.as_secs_f64()),
+        Ok(dt) => println!(
+            "[clip thumbnail] native upscale selesai {:.1} dtk",
+            dt.as_secs_f64()
+        ),
         Err(code) => {
             eprintln!("[clip thumbnail] native upscale GAGAL (exit {code}) — berhenti");
             write_report("FAIL", &report_steps);
@@ -1775,11 +1817,17 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         "gfpgan",
         &mut report_steps,
         &[
-            ("kartu390.final.png".to_string(), gfpgan_dir.join("kartu390.final.png")),
+            (
+                "kartu390.final.png".to_string(),
+                gfpgan_dir.join("kartu390.final.png"),
+            ),
             ("kartu390.final_rgba.png".to_string(), final_rgba.clone()),
         ],
     ) {
-        Ok(dt) => println!("[clip thumbnail] native gfpgan selesai {:.1} dtk", dt.as_secs_f64()),
+        Ok(dt) => println!(
+            "[clip thumbnail] native gfpgan selesai {:.1} dtk",
+            dt.as_secs_f64()
+        ),
         Err(code) => {
             eprintln!("[clip thumbnail] native gfpgan GAGAL (exit {code}) — berhenti");
             write_report("FAIL", &report_steps);
@@ -1871,14 +1919,20 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
         }
         // Validasi output seperti 5a — TANPA md5 == expected_md5 (§2.5).
         if !file_exists(&out_path) {
-            eprintln!("[clip thumbnail] native {fmt}: output tidak ada: {}", out_path.display());
+            eprintln!(
+                "[clip thumbnail] native {fmt}: output tidak ada: {}",
+                out_path.display()
+            );
             failed = true;
             continue;
         }
         let size_b = match std::fs::metadata(&out_path) {
             Ok(m) => m.len(),
             Err(e) => {
-                eprintln!("[clip thumbnail] native {fmt}: gagal stat {}: {e}", out_path.display());
+                eprintln!(
+                    "[clip thumbnail] native {fmt}: gagal stat {}: {e}",
+                    out_path.display()
+                );
                 failed = true;
                 continue;
             }
@@ -1935,10 +1989,7 @@ fn run_thumbnail_native(spec: ThumbnailSpec, spec_path: &Path) -> ExitCode {
 
 /// Validasi satu PNG hasil builder: ada, dimensi sesuai spec, md5 sesuai
 /// expected_md5 (bila tercantum). Mengembalikan (ukuran byte, md5).
-fn validate_thumbnail_output(
-    path: &Path,
-    f: &FormatSpec,
-) -> Result<(u64, String), String> {
+fn validate_thumbnail_output(path: &Path, f: &FormatSpec) -> Result<(u64, String), String> {
     if !file_exists(path) {
         return Err(format!("output tidak ada: {}", path.display()));
     }
@@ -2042,7 +2093,10 @@ mod tests {
         std::fs::write(&pa, serde_json::to_string(&ra).unwrap()).unwrap();
         std::fs::write(&pb, serde_json::to_string(&rb).unwrap()).unwrap();
         let (same, diffs) = reports_match(&pa, &pb).unwrap();
-        assert!(same, "laporan yang hanya beda waktu+outdir harus sama: {diffs:?}");
+        assert!(
+            same,
+            "laporan yang hanya beda waktu+outdir harus sama: {diffs:?}"
+        );
     }
 
     #[test]
@@ -2067,20 +2121,29 @@ mod tests {
     #[test]
     fn gates_args_require_spec() {
         let err = parse_gates_args(&[]).unwrap_err();
-        assert!(err.contains("--spec"), "tanpa --spec harus error jelas: {err}");
+        assert!(
+            err.contains("--spec"),
+            "tanpa --spec harus error jelas: {err}"
+        );
     }
 
     #[test]
     fn gates_args_reject_unknown_flag() {
-        let err = parse_gates_args(&["--spec".into(), "x.json".into(), "--nope".into()])
-            .unwrap_err();
-        assert!(err.contains("tidak dikenal"), "flag asing harus ditolak: {err}");
+        let err =
+            parse_gates_args(&["--spec".into(), "x.json".into(), "--nope".into()]).unwrap_err();
+        assert!(
+            err.contains("tidak dikenal"),
+            "flag asing harus ditolak: {err}"
+        );
     }
 
     #[test]
     fn thumbnail_args_require_spec() {
         let err = parse_thumbnail_args(&[]).unwrap_err();
-        assert!(err.contains("--spec"), "tanpa --spec harus error jelas: {err}");
+        assert!(
+            err.contains("--spec"),
+            "tanpa --spec harus error jelas: {err}"
+        );
     }
 
     #[test]
@@ -2090,8 +2153,7 @@ mod tests {
         let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("examples/kartu-v4");
         let text = std::fs::read_to_string(base.join("thumbnail.json"))
             .expect("examples/kartu-v4/thumbnail.json harus ada");
-        let spec: ThumbnailSpec =
-            serde_json::from_str(&text).expect("thumbnail.json harus valid");
+        let spec: ThumbnailSpec = serde_json::from_str(&text).expect("thumbnail.json harus valid");
         assert_eq!(spec.clip, "Kartu Rahasia");
         assert_eq!(spec.version, "v4");
         assert_eq!(spec.facecam.scale, 1.95);

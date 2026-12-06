@@ -1174,6 +1174,14 @@
       "description": "Judul YouTube (metadata — TIDAK di-render ke video).",
       "type": "string"
     },
+    "todo_measure": {
+      "default": [],
+      "description": "Field yang BELUM diukur — status `TODO_MEASURE` (roadmap §9.1).\nDiisi `clip init` untuk semua yang tidak boleh ditebak (frame\nimpact, hero words, master gain, VFX anchor, pilihan thumbnail\nakhir, geometri facecam/gameplay, timing kata interpolasi).\nSelama daftar ini tidak kosong, `validate()` MENOLAK render final\n— draf spec bisa di-parse + dibaca, tapi tidak bisa di-render.\nCara menyelesaikan: ukur tiap field, isi nilainya, lalu HAPUS dari\ndaftar ini. Daftar kosong = spec terukur penuh.\n\nKompatibilitas: field opsional dengan default kosong — spec lama\n(tanpa field ini) tetap valid dan berperilaku sama; TIDAK ada bump\nversi skema (kebijakan di `schemas/README.md`: bump hanya untuk\nperubahan yang memecah kompatibilitas). Builder lama yang belum\nmengenal field ini menolak spec yang membawanya (`deny_unknown_fields`)\n— itu gagal-aman, bukan render diam-diam.",
+      "items": {
+        "type": "string"
+      },
+      "type": "array"
+    },
     "torn_cut": {
       "$ref": "#/$defs/TornCutSpec"
     },

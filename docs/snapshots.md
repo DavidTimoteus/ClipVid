@@ -11,6 +11,7 @@ tidak ada ambang gate / logika render yang diubah oleh test ini.
 | `clipvid-gates` | `tests/gates_report_snapshots.rs` | `work/parity/gates_nyolong_ws_v2/gates_report.json`, `work/parity/gates_nenek_ws_v2/gates_report.json` (11/11 PASS) |
 | `clipvid-spec` | `tests/validator_snapshots.rs` | Spec contoh Nyolong (`crates/clipvid-spec/examples/nyolong/clip.json`) + mutasi |
 | `clipvid-cli` | `tests/run_report_snapshots.rs` | `work/runs/gates-1796577322/report.json` (run `clip gates`) |
+| `clipvid-cli` | `tests/review_summary_snapshot.rs` | `tests/fixtures/review-gates-nyolong.json` (salinan `fase5e/work/gates_nyolong_5e/gates_report.json`, laporan gates Python Nyolong 5e, 11/11 PASS, tanpa band margin) |
 
 File snapshot (standar insta, jangan edit manual):
 

@@ -9,18 +9,22 @@
 //! clip gates --spec <gates-spec.json> --gates-native G6,G3,G10,G8,G6b,G9
 //! clip thumbnail --spec <thumbnail.json>
 //! clip migrate <clip.json> [--force]
+//! clip review --spec <clip.json> --render <render.mp4> --gates-spec <gates-spec.json> [--out <dir>]
+//! clip init --vod <vod.mp4> --vtt <captions.vtt> --window A..B --output <clip.json>
+//! clip hits suggest --spec <clip.json> --render <render.mp4> [--reference f1,f2,...]
 //! clip --spec examples/nyolong/clip.json <perintah fframes>
 //! ```
 //! Perintah fframes: `render [RANGE] [-o out.mp4]`, `frame`, `strip`,
 //! `inspect`, `audio analyze`, `timeline` (lihat `clip --help`).
 //!
-//! `gates` / `thumbnail` / `migrate` HARUS jadi argumen pertama; bila bukan, perintah
-//! diteruskan ke `clipvid::run_cli()` seperti template Fase 3 (perilaku
-//! render tidak berubah).
+//! `gates` / `thumbnail` / `migrate` / `review` / `init` / `hits` HARUS
+//! jadi argumen pertama; bila bukan, perintah diteruskan ke
+//! `clipvid::run_cli()` seperti template Fase 3 (perilaku render tidak
+//! berubah).
 //!
-//! P-4 run report: setiap `render` / `gates` / `thumbnail` yang nyata
-//! menulis `work/runs/<run-id>/report.json` (lihat `run_report`).
-//! Penulisan laporan tidak pernah mengubah exit code.
+//! P-4 run report: setiap `render` / `gates` / `thumbnail` / `review`
+//! yang nyata menulis `work/runs/<run-id>/report.json` (lihat
+//! `run_report`). Penulisan laporan tidak pernah mengubah exit code.
 
 use std::process::ExitCode;
 use std::time::Instant;
@@ -33,6 +37,24 @@ fn main() -> ExitCode {
         "gates" => ("gates", clipvid_cli::wrapper::run_gates(&args[2..])),
         "thumbnail" => ("thumbnail", clipvid_cli::wrapper::run_thumbnail(&args[2..])),
         "migrate" => ("migrate", clipvid_cli::wrapper::run_migrate(&args[2..])),
+        "review" => ("review", clipvid_cli::review::run_review(&args[2..])),
+        "init" => ("init", clipvid_cli::init::run_init(&args[2..])),
+        // `clip hits suggest ...` — subcommand dua kata.
+        "hits" => (
+            "hits",
+            if args.get(2).map(|s| s.as_str()) == Some("suggest") {
+                clipvid_cli::hits::run_hits_suggest(&args[3..])
+            } else if args.get(2).map(|s| s.as_str()) == Some("--help")
+                || args.get(2).map(|s| s.as_str()) == Some("-h")
+            {
+                clipvid_cli::hits::run_hits_suggest(&["--help".to_string()])
+            } else {
+                eprintln!(
+                    "error: subcommand `hits` yang dikenal hanya `suggest` — pakai: clip hits suggest --spec <clip.json> --render <render.mp4>"
+                );
+                ExitCode::from(2)
+            },
+        ),
         // Jalur fframes: subcommand bisa sesudah --spec (mis. `clip --spec
         // X render ...`), jadi cari token subcommand yang dikenal untuk
         // nama laporan; default "render" bila tidak ada.
@@ -42,8 +64,15 @@ fn main() -> ExitCode {
                 .find(|a| {
                     matches!(
                         a.as_str(),
-                        "render" | "frame" | "strip" | "onion" | "svg" | "timeline"
-                            | "inspect" | "audio" | "preview"
+                        "render"
+                            | "frame"
+                            | "strip"
+                            | "onion"
+                            | "svg"
+                            | "timeline"
+                            | "inspect"
+                            | "audio"
+                            | "preview"
                     )
                 })
                 .map(|s| s.as_str())

@@ -100,6 +100,23 @@ pub struct ClipSpec {
     /// Trim master gain (dB) — dikalibrasi dari `audio analyze` + ebur128
     /// independen (bukan per-track normalize_lufs — PRD FR-05).
     pub master_gain_db: f32,
+    /// Field yang BELUM diukur — status `TODO_MEASURE` (roadmap §9.1).
+    /// Diisi `clip init` untuk semua yang tidak boleh ditebak (frame
+    /// impact, hero words, master gain, VFX anchor, pilihan thumbnail
+    /// akhir, geometri facecam/gameplay, timing kata interpolasi).
+    /// Selama daftar ini tidak kosong, `validate()` MENOLAK render final
+    /// — draf spec bisa di-parse + dibaca, tapi tidak bisa di-render.
+    /// Cara menyelesaikan: ukur tiap field, isi nilainya, lalu HAPUS dari
+    /// daftar ini. Daftar kosong = spec terukur penuh.
+    ///
+    /// Kompatibilitas: field opsional dengan default kosong — spec lama
+    /// (tanpa field ini) tetap valid dan berperilaku sama; TIDAK ada bump
+    /// versi skema (kebijakan di `schemas/README.md`: bump hanya untuk
+    /// perubahan yang memecah kompatibilitas). Builder lama yang belum
+    /// mengenal field ini menolak spec yang membawanya (`deny_unknown_fields`)
+    /// — itu gagal-aman, bukan render diam-diam.
+    #[serde(default)]
+    pub todo_measure: Vec<String>,
     #[serde(rename = "_comment", default)]
     pub comment: Option<String>,
 }
@@ -629,6 +646,21 @@ impl ClipSpec {
         let mut v = Validation::default();
         let err = |v: &mut Validation, msg: String| v.errors.push(msg);
         let warn = |v: &mut Validation, msg: String| v.warnings.push(msg);
+
+        // TODO_MEASURE (roadmap §9.1): draf `clip init` belum boleh
+        // di-render final selama ada field yang belum diukur — penolakan
+        // ini di depan supaya pesannya tidak tenggelam di antara error
+        // struktural lain.
+        if !self.todo_measure.is_empty() {
+            err(
+                &mut v,
+                format!(
+                    "TODO_MEASURE masih tersisa ({}): {} — ukur tiap field, isi nilainya, lalu hapus dari `todo_measure`; render final DITOLAK sampai daftar ini kosong",
+                    self.todo_measure.len(),
+                    self.todo_measure.join(", ")
+                ),
+            );
+        }
 
         if self.clip.trim().is_empty() {
             err(&mut v, "clip: slug kosong".into());
@@ -1579,5 +1611,53 @@ mod tests {
                 "schema {bad}: pesan harus menyebut migrate, dapat: {err}"
             );
         }
+    }
+
+    /// TODO_MEASURE (roadmap §9.1): spec lama tanpa field ini = daftar
+    /// kosong = tetap lolos; spec draf `clip init` yang membawa daftar
+    /// berisi DITOLAK render final oleh validator — dan error-nya
+    /// menyebut nama field yang belum diukur.
+    #[test]
+    fn todo_measure_empty_by_default_and_blocks_render_when_set() {
+        // Spec Nyolong (tanpa field) — default kosong, validasi lolos.
+        let spec = load_example();
+        assert!(spec.todo_measure.is_empty());
+        let media_dir = fixture_media_dir(&spec, "todo-default");
+        assert!(
+            spec.validate(&media_dir).is_ok(),
+            "spec tanpa todo_measure harus tetap lolos"
+        );
+
+        // Draf dengan 3 field belum diukur — parse OK, validate MENOLAK.
+        let (spec_path, _) = example_paths();
+        let text = std::fs::read_to_string(&spec_path).unwrap();
+        let draft = text.replacen(
+            "\"clip\":\"nyolong\"",
+            "\"todo_measure\":[\"sfx.frame\",\"captions.hero_words\",\"master_gain_db\"],\"clip\":\"nyolong\"",
+            1,
+        );
+        let mut draft_spec = ClipSpec::load_str(&draft, "draft").expect("draf harus bisa di-parse");
+        assert_eq!(draft_spec.todo_measure.len(), 3);
+        let v = draft_spec.validate(&media_dir);
+        assert!(
+            !v.is_ok(),
+            "draf dengan TODO_MEASURE harus ditolak: {:?}",
+            v.errors
+        );
+        assert!(
+            v.errors.iter().any(|e| e.contains("TODO_MEASURE")
+                && e.contains("sfx.frame")
+                && e.contains("captions.hero_words")
+                && e.contains("master_gain_db")),
+            "error harus menyebut TODO_MEASURE + ketiga field, dapat {:?}",
+            v.errors
+        );
+
+        // Setelah semua field diukur + dihapus dari daftar — lolos lagi.
+        draft_spec.todo_measure.clear();
+        assert!(
+            draft_spec.validate(&media_dir).is_ok(),
+            "setelah daftar dikosongkan spec harus lolos"
+        );
     }
 }

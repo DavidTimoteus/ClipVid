@@ -1,0 +1,13 @@
+---
+source: crates/clipvid-cli/tests/review_summary_snapshot.rs
+expression: summary
+---
+11/11 PASS
+Safe: 0
+Warning: 0
+Critical: 0
+Tanpa band margin: 11 (laporan gates lama / gerbang biner)
+Duration: 16.90s
+Integrated loudness: -14.30 LUFS
+True peak: -4.37 dBTP
+Preview 480p: preview_480p.mp4 (md5 <preview-md5>)
