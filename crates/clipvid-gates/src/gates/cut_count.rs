@@ -13,6 +13,8 @@ pub fn gate_cut_count(spec: &GatesSpec) -> Result<GateResult, String> {
         .iter()
         .map(|(s, e, d)| json!([s, e, d]))
         .collect();
+    // Gerbang biner (0 segmen = PASS, tidak ada ambang numerik):
+    // margin None, band dari status (audit §7.2).
     Ok(GateResult::new(
         "G6",
         "CUT COUNT",
@@ -25,5 +27,6 @@ pub fn gate_cut_count(spec: &GatesSpec) -> Result<GateResult, String> {
             vec![("count", json!(segs.len()))],
         )],
         vec!["blackdetect=d=0.1 default + -an (pic_th BUKAN ambang piksel — pelajaran 1 Des).".to_string()],
-    ))
+    )
+    .with_band(if ok { "aman" } else { "kritis" }))
 }

@@ -404,3 +404,40 @@ sebagai cadangan bila Podman juga tidak bisa jalan:
 - **Koreksi REV2 §6:** `rust-toolchain.toml` TIDAK BISA set PATH (hanya
   channel/components). PATH dipasang di `.cargo/config.toml` `[env]` +
   shell profile / `scripts/toolchain-env.sh`.
+
+## Penyelidikan hilangnya toolchain (§3.1 roadmap terpadu) — 6 Des 2026 ~23:55 WIB
+
+Satu kali penyelidikan (sesuai instruksi: konfirmasi, jangan habiskan waktu lama).
+
+**Temuan:**
+- `/var/log/apt/history.log*`: NOL entri `Remove`/`Purge`.
+- `/var/log/dpkg.log*`: NOL entri remove/purge.
+- `apt-mark showauto`: `nasm`, `yasm`, `clang`, `libclang-dev` semuanya sudah
+  **manual** (`apt-mark manual` mengonfirmasi "already set to manually installed")
+  → hipotesis `apt autoremove` **DITOLAK** — paket manual tidak di-autoremove.
+  Paket `clang-18`/`libclang-18-dev` yang berstatus auto adalah dependensi
+  versi dari metapackage `clang`, normal dan aman selama `clang` terpasang.
+- `systemctl list-timers`: `apt-daily.timer` + `apt-daily-upgrade.timer` ada
+  tapi tidak aktif (NEXT "-"); tidak ada timer lain yang menyentuh paket.
+- `crontab`: perintah tidak ada di VM ini (cron tidak terpasang) → tidak ada
+  cron job penghapus.
+- `uptime` saat cek: 1 jam 05 mnt — VM ini boot ~16:00 UTC (23:00 WIB),
+  konsisten dengan **VM RESET #4 jam 22:56 WIB 6 Des**.
+
+**Kesimpulan: penyebabnya VM di-provision ulang dari base image (root ephemeral).**
+Setiap reset menghapus seluruh `/usr` (paket apt: nasm/yasm/clang/libx264)
+sementara `/home` bertahan — terbukti 10x reset sampai 6 Des 2026. Log
+apt/dpkg ikut terhapus tiap reset, jadi tidak ada jejak removal di log.
+Hipotesis lain (autoremove, unattended-upgrades, konflik paket, skrip cleanup)
+tidak didukung bukti.
+
+**Mitigasi yang sudah jalan:**
+- `scripts/check-toolchain.sh` (baru, 6 Des 23:5x WIB) — cek nasm/yasm/clang/
+  cargo/rustc/ffmpeg + libx264.so.163; gagal → catat ke `~/toolchain-loss.log`,
+  exit 1. Dijalankan tiap build + cron tiap jam.
+- Resep restore: `apt install nasm yasm clang libclang-dev` +
+  `dpkg -i ~/workspace/tools/libx264-163_*.deb` + `ldconfig`
+  (cargo di `~/.cargo/bin`).
+- Jangka panjang (roadmap §4.1): build produksi di image Podman
+  `localhost/clipvid-build:1.100.1` — hilangnya paket di host tidak boleh lagi
+  memblokir build.

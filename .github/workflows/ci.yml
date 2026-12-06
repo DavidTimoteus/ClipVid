@@ -1,0 +1,84 @@
+# CI tahap 1-2 (audit ClipVid v2 §9). Tahap 3-4 (build-full + regression)
+# BUTUH self-hosted runner — belum ada, jangan tambah job itu di sini.
+#
+# Tahap 1 `lint` + tahap 2 `test-spec` hanya butuh crate `clipvid-spec`
+# (tanpa dependensi fframes — kunci CI gratis, audit §4.3), jadi bisa jalan
+# di runner GitHub-hosted gratis.
+#
+# CATATAN alat (6 Des 2026, dicek lokal — tidak terpasang di VM ini, jadi
+# langkahnya TIDAK bisa diverifikasi lokal; di runner, alat dipasang dulu
+# oleh workflow di bawah):
+# - cargo-deny: tidak ada (`which cargo-deny` kosong) — dipasang via
+#   taiki-e/install-action di job lint.
+# - shellcheck: tidak ada (`which shellcheck` kosong) — dipasang via apt.
+# - actionlint: tidak ada — validasi YAML dilakukan lokal via PyYAML.
+# Jangan install ketiganya secara global di VM tanpa izin Boss.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain Rust (pin rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+
+      - name: cargo fmt --check (clipvid-spec)
+        run: cargo fmt --check -p clipvid-spec
+
+      - name: cargo clippy (clipvid-spec)
+        # Tanpa `-D warnings` untuk sekarang: 7x `collapsible_if` masih ada
+        # di crates/clipvid-spec/src/spec.rs (milik agen kode, bukan CI).
+        # Aktifkan `-D warnings` setelah peringatan itu dibersihkan.
+        run: cargo clippy -p clipvid-spec
+
+      - name: Install cargo-deny
+        uses: taiki-e/install-action@cargo-deny
+
+      - name: cargo deny check licenses
+        # Allowlist di deny.toml (repo root): GPL-3.0/MIT/Apache-2.0/BSD/
+        # Zlib/ISC/OFL (audit §5). Binary `clip` terikat GPL (fframes
+        # libav-agree-gpl + x264), jadi GPL-3.0 WAJIB ada di daftar.
+        run: cargo deny check licenses
+
+      - name: Install shellcheck
+        run: sudo apt-get update && sudo apt-get install -y shellcheck
+
+      - name: shellcheck
+        # Hanya skrip hidup di scripts/. Skrip di fase*/ adalah riwayat
+        # beku (tidak dirawat lagi) — tidak ikut dicek.
+        run: shellcheck scripts/*.sh
+
+      - name: Validasi JSON spec contoh
+        # Validasi sintaks JSON; validasi SEMANTIK spec (deny_unknown_fields
+        # + aturan isi) ditanggung job test-spec lewat clipvid-spec.
+        run: |
+          python3 -c "import json; json.load(open('crates/clipvid-spec/examples/nyolong/clip.json')); print('clip.json: JSON OK')"
+
+  test-spec:
+    name: test-spec
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Toolchain Rust (pin rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+
+      - name: Install cargo-nextest
+        # Roadmap terpadu §5.2: nextest memisahkan tes cepat/lambat; tes
+        # deterministik tidak boleh disembunyikan dengan retry. Bila
+        # install-action gagal di masa depan, kembalikan langkah ini ke
+        # `cargo test -p clipvid-spec` (fallback yang didokumentasikan).
+        uses: taiki-e/install-action@cargo-nextest
+
+      - name: cargo nextest run -p clipvid-spec
+        run: cargo nextest run -p clipvid-spec

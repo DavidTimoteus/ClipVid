@@ -8,7 +8,9 @@
 //! IDENTIK by construction selama parse-nya sama.
 
 use super::ffmpeg;
-use super::report::{GateResult, check, py_fmt2, py_float_str, py_round};
+use super::report::{
+    GateResult, check, margin_and, py_fmt2, py_float_str, py_round, rel_band, rel_le,
+};
 use super::spec::GatesSpec;
 use serde_json::json;
 
@@ -31,7 +33,8 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
             json!({}),
             vec![],
             vec!["ffmpeg -af ebur128 / loudnorm tidak menghasilkan ringkasan.".to_string()],
-        ));
+        )
+        .with_band("kritis"));
     }
 
     let integ = eb
@@ -103,6 +106,21 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
             .to_string(),
     );
     let ok = ok_i && ok_tp;
+    // Margin (audit §7.2): min atas dua cek penentu — loudness dalam
+    // pita target ± tol, dan true peak ≤ max. Bila parse gagal (None),
+    // margin ikut None dan band kritis (gerbang sudah FAIL).
+    let margin = match (integ, tp) {
+        (Some(v), Some(t)) => Some(margin_and(
+            rel_band(v, ln.target_lufs, ln.tol),
+            rel_le(t, ln.max_tp),
+        )),
+        _ => None,
+    };
+    let margin_band = if margin.is_none() {
+        Some("kritis".to_string())
+    } else {
+        None
+    };
     // Summary Python: f"ebur128 {integ} LUFS, TP {tp} dBTP (target ...)"
     // — None dicetak "None" bila parse gagal.
     let integ_s = integ.map(py_float_str).unwrap_or_else(|| "None".to_string());
@@ -113,7 +131,7 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
         py_float_str(ln.tol),
         py_float_str(ln.max_tp)
     );
-    Ok(GateResult::new(
+    let mut result = GateResult::new(
         "G3",
         "Loudnorm",
         if ok { "PASS" } else { "FAIL" },
@@ -124,5 +142,10 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
         }),
         checks,
         notes,
-    ))
+    )
+    .with_margin(margin);
+    if let Some(b) = margin_band {
+        result = result.with_band(&b);
+    }
+    Ok(result)
 }

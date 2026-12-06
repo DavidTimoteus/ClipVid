@@ -6,6 +6,7 @@
 //! di `components.rs`).
 
 pub mod components;
+pub mod preflight;
 // Spec tinggal di crate `clipvid-spec` (tanpa dependensi fframes — kunci
 // CI gratis); di-re-export di sini supaya `crate::spec::…` di components.rs
 // tetap jalan tanpa ubah kode render.
@@ -315,6 +316,24 @@ pub fn run_cli() -> std::process::ExitCode {
             eprintln!("error: {e}");
         }
         return ExitCode::FAILURE;
+    }
+    // P-7 preflight RAM (§9.6): hanya untuk render (default maupun
+    // eksplisit) — perintah lain (frame/strip/inspect/timeline/audio)
+    // tidak decode seluruh audio VOD. Ditolak SEBELUM decode apa pun.
+    let raw_args: Vec<String> = std::env::args().collect();
+    let subcommand = raw_args.iter().find(|a| {
+        matches!(
+            a.as_str(),
+            "render" | "frame" | "strip" | "onion" | "svg" | "timeline" | "inspect"
+                | "audio" | "preview"
+        )
+    });
+    let is_render = subcommand.map(|s| s.as_str()).unwrap_or("render") == "render";
+    if is_render {
+        if let Err(e) = preflight::check_ram_preflight(&media_dir.join(&spec.vod)) {
+            eprintln!("error: {e}");
+            return ExitCode::FAILURE;
+        }
     }
     let cues = match spec::load_captions_file(&media_dir.join(&spec.captions.file)) {
         Ok(c) => c,

@@ -4,7 +4,7 @@
 //! SELALU — verdict final tetap mata manusia (aturan Motion Klip).
 
 use super::pixels::{contact_sheet, frame_luma, load_rgb};
-use super::report::{GateResult, check, py_round};
+use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
 use super::FrameCache;
 use serde_json::json;
@@ -28,6 +28,9 @@ pub fn gate_eye_check(
     let mut n_ok = 0usize;
     let mut thumbs = vec![];
     let mut frame_paths: Vec<String> = vec![];
+    // Margin (audit §7.2): min atas semua frame probe — pre-outro:
+    // full dan gameplay vs ambang masing-masing; outro: full vs ambang.
+    let mut gate_margin = f64::NAN;
     for f in &eye.frames {
         let path = frames
             .get(f)
@@ -42,6 +45,15 @@ pub fn gate_eye_check(
         } else {
             full > eye.min_full_luma_outro
         };
+        let frame_margin = if *f < spec.outro_start {
+            margin_and(
+                rel_ge(full, eye.min_full_luma_pre_outro),
+                rel_ge(game, eye.min_game_luma),
+            )
+        } else {
+            rel_ge(full, eye.min_full_luma_outro)
+        };
+        gate_margin = margin_and(gate_margin, frame_margin);
         n_ok += ok as usize;
         checks.push(check(
             &format!("frame {f}"),
@@ -58,6 +70,11 @@ pub fn gate_eye_check(
     // Python: sheet_path = <workdir>/eye_contact_sheet.jpg.
     let sheet_path: PathBuf = workdir.join("eye_contact_sheet.jpg");
     contact_sheet(&thumbs, &sheet_path)?;
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G9",
         "Eye-check (probe otomatis + daftar mata)",
@@ -73,7 +90,8 @@ pub fn gate_eye_check(
         }),
         checks,
         vec!["Probe angka TIDAK menggantikan mata: lubang hitam Fase 1 ketemu justru karena mata melihat f500 — probe ini hanya jaring pengaman pertama.".to_string()],
-    ))
+    )
+    .with_margin(margin))
 }
 
 /// Frame-frame yang dibutuhkan G9 (untuk ekstraksi terstruktur).

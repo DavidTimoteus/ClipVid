@@ -81,3 +81,39 @@ dan md5 audio ter-decode. Ambang: frame pixel-identical = md5 sama + MAD 0.
   loudness rata-rata identik, gates audio identik.
 - **Workspace `clip` dinyatakan PARITAS PENUH dengan produksi fase5e.
   Folder fase* BOLEH disentuh mulai sekarang (sesuai urutan kerja).**
+
+## Determinisme antar-run (temuan 7 Des 2026 ~00:3x WIB)
+
+**Bukan bagian parity vs 5e** — ini soal render yang SAMA (binary sama,
+spec sama, perintah sama) dijalankan 3x oleh benchmark (bench/bin/clip,
+salinan build #6 md5 a35f5581…).
+
+**Fakta terukur** (`bench/results/2026-12-06.json`, diverifikasi independen
+dari file output):
+- Run 1: 369,8 dtk, output md5 `4e5f3618…`, 21.192.969 B.
+- Run 2: 502,8 dtk, output md5 `16e9f25a…`, 21.192.741 B (= md5 parity).
+- Run 3: 282,5 dtk, output md5 `16e9f25a…`, 21.192.741 B (= md5 parity).
+- Audio stream run 1 vs run 2: **md5 IDENTIK**
+  (`8552d85c1876c65a1ca2f0184fc0ab61` keduanya) — audio deterministik.
+- Video stream run 1 vs run 2 (`framemd5` per frame): **56/1014 frame
+  berbeda (5,5%)**, dalam 2 klaster: f648–695 (48 frame) dan f736–743
+  (8 frame). Run 2 vs run 3 (dan vs parity): video identik penuh.
+- Besarnya perbedaan: frame 650 PSNR run1-vs-run2 **51,26 dB**
+  (~0,7 LSB RMS) — dan kedua frame DILIHAT langsung: konten IDENTIK
+  (facecam, caption "kita berhasil nyolong.", stiker "DOSA +++",
+  gameplay sama persis). Ini noise kuantisasi x264, BUKAN perbedaan konten.
+
+**Kesimpulan:**
+- Render ClipVid **tidak bit-deterministik** antar-run: 1 dari 3 run
+  menyimpang 228 B di video stream. Tapi **konten-deterministik**:
+  PSNR ≥51 dB di frame yang menyimpang, mata tidak bisa membedakan.
+- Kriteria stabilitas "deterministik" (5 Des) HARUS didefinisikan dengan
+  toleransi PSNR (mis. semua frame PSNR ≥45 dB antar-run), BUKAN md5 —
+  sesuai pelajaran 2 Des: "nilai kesamaan frame dari diff piksel,
+  bukan md5". Menuntut md5-identik antar-run akan gagal secara acak
+  (~1 dari 3 run) tanpa ada cacat yang terlihat.
+- Penyebab pasti belum diselidiki (kandidat: keputusan kuantisasi x264
+  antar-thread, atau akumulasi float paralel di rasterisasi). Bukan
+  blocker untuk parity (parity vs 5e sudah LOLOS dengan md5 identik di
+  2 dari 3 run + gates 11/11 di semua run) — tapi dicatat jujur di sini
+  supaya tidak ada yang mengklaim "selalu bit-identik".

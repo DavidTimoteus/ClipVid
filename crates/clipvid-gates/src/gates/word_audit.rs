@@ -4,7 +4,7 @@
 //! dengan Python (onset ±0 frame, §3.1).
 
 use super::audio::{AudioCtx, onset_of, onset_rise};
-use super::report::{GateResult, check};
+use super::report::{GateResult, check, rel_ge};
 use serde_json::json;
 
 pub fn gate_word_audit(ctx: &mut AudioCtx) -> Result<GateResult, String> {
@@ -28,6 +28,8 @@ pub fn gate_word_audit(ctx: &mut AudioCtx) -> Result<GateResult, String> {
     }
     let total = ctx.words.len();
     let passed = ok_n as i64 >= wa.min_count;
+    // Margin (audit §7.2): (kata lolos - min_count) / min_count.
+    let margin = rel_ge(ok_n as f64, wa.min_count as f64);
     Ok(GateResult::new(
         "G5",
         "Word audit",
@@ -47,5 +49,6 @@ pub fn gate_word_audit(ctx: &mut AudioCtx) -> Result<GateResult, String> {
             ],
         )],
         vec!["Flag yang tersisa sejenis artefak metode (kata tengah kalimat, serangan lembut) — sama polanya di v5.".to_string()],
-    ))
+    )
+    .with_margin(Some(margin)))
 }

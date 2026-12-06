@@ -4,7 +4,7 @@
 //! di bawah ambang absolut spec. Ambang absolut (bukan relatif).
 
 use super::pixels::{frame_luma, load_rgb};
-use super::report::{GateResult, check, py_round};
+use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
 use super::FrameCache;
 use serde_json::json;
@@ -67,6 +67,12 @@ pub fn gate_blackhole(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResul
         }
     }
     let passed = n_fail == 0;
+    // Margin (audit §7.2): min atas luma gameplay terburuk vs ambang
+    // dan luma full terburuk vs ambang.
+    let margin = margin_and(
+        rel_ge(worst_game, dis.min_game_luma_f64()),
+        rel_ge(worst_full, dis.min_full_luma_f64()),
+    );
     Ok(GateResult::new(
         "G6b",
         "Regresi lubang-hitam (dissolve)",
@@ -88,7 +94,8 @@ pub fn gate_blackhole(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResul
         }),
         checks,
         vec!["Ambang absolut (bukan relatif): dissolve benar antara dua scene terang tidak pernah menghasilkan frame hampir-hitam.".to_string()],
-    ))
+    )
+    .with_margin(Some(margin)))
 }
 
 /// Frame-frame yang dibutuhkan G6b (untuk ekstraksi terstruktur).

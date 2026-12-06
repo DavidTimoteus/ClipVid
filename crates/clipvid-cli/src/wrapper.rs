@@ -112,6 +112,11 @@ fn strip_volatile(v: &mut serde_json::Value) {
     match v {
         serde_json::Value::Object(map) => {
             map.remove("elapsed_s");
+            // Margin + band adalah metadata TURUNAN dari angka yang
+            // sama (audit §7.2) — baseline Python lama tidak punya
+            // field ini; bandingkan pengukurannya, bukan turunannya.
+            map.remove("margin");
+            map.remove("margin_band");
             for (_, val) in map.iter_mut() {
                 strip_volatile(val);
             }
@@ -716,8 +721,27 @@ fn run_gates_hybrid(
     }
 
     // --- 4. Ringkasan ---
+    // Margin band (audit §7.2): hitung gerbang "kritis" supaya Boss dan
+    // agen tahu kapan perlu eye-check tambahan — tanpa mengubah ambang.
+    let kritis: Vec<String> = report
+        .get("results")
+        .and_then(|r| r.as_array())
+        .map(|arr| {
+            arr.iter()
+                .filter(|r| {
+                    r.get("margin_band").and_then(|v| v.as_str()) == Some("kritis")
+                })
+                .filter_map(|r| r.get("id").and_then(|v| v.as_str()).map(|s| s.to_string()))
+                .collect()
+        })
+        .unwrap_or_default();
+    let kritis_s = if kritis.is_empty() {
+        String::new()
+    } else {
+        format!(", {} kritis ({})", kritis.len(), kritis.join(", "))
+    };
     println!(
-        "\n[clip gates] VERDIK: {verdict} — {n_pass}/{} PASS (render md5 {render_md5})",
+        "\n[clip gates] VERDIK: {verdict} — {n_pass}/{} PASS{kritis_s} (render md5 {render_md5})",
         results.len()
     );
     if !spec_md5.is_empty() && spec_md5 != render_md5 {
@@ -771,8 +795,8 @@ fn write_gates_report_md(
         format!("**Verdik: {verdict} ({n_pass}/{n_total} PASS)** — {elapsed} dtk"),
         format!("Render: `{render}` (md5 `{md5}`)"),
         String::new(),
-        "| Gerbang | Hasil | Ringkasan |".to_string(),
-        "|---|---|---|".to_string(),
+        "| Gerbang | Hasil | Margin | Ringkasan |".to_string(),
+        "|---|---|---|---|".to_string(),
     ];
     let empty = vec![];
     let results = report
@@ -784,7 +808,16 @@ fn write_gates_report_md(
         let name = r.get("name").and_then(|v| v.as_str()).unwrap_or("?");
         let st = r.get("status").and_then(|v| v.as_str()).unwrap_or("?");
         let sum = r.get("summary").and_then(|v| v.as_str()).unwrap_or("");
-        md.push(format!("| {id} {name} | **{st}** | {sum} |"));
+        // Margin band (audit §7.2): "kritis 0.014" / "aman 0.61" / "—".
+        let margin_s = match (
+            r.get("margin").and_then(|v| v.as_f64()),
+            r.get("margin_band").and_then(|v| v.as_str()),
+        ) {
+            (Some(m), Some(b)) => format!("{b} {m:.4}"),
+            (None, Some(b)) => b.to_string(),
+            _ => "—".to_string(),
+        };
+        md.push(format!("| {id} {name} | **{st}** | {margin_s} | {sum} |"));
     }
     md.push(String::new());
     for r in results {

@@ -14,7 +14,9 @@
 //! dengan ekstraksi per-gerbang Python — Stage 1).
 
 use super::pixels::{crop_gray, load_luma, probe_luma_diff, resize_lanczos_pil};
-use super::report::{GateResult, check, py_round};
+use super::report::{
+    GateResult, check, margin_and, margin_or, py_round, rel_le,
+};
 use super::spec::GatesSpec;
 use super::FrameCache;
 use serde_json::json;
@@ -89,6 +91,13 @@ pub fn gate_frame_identity(
     let (rw, rh) = (probes.resize[0], probes.resize[1]);
     let mut checks = vec![];
     let mut n_ok = 0usize;
+    // Margin (audit §7.2): per probe = max margin jalur OR (langsung
+    // vs VOD vs penengah-ref — gerbang lolos bila satu jalur lolos);
+    // margin gerbang = min atas semua probe. Arbiter vs_ref adalah
+    // ATURAN RESMI, bukan pengecualian (lihat skills/clipvid/
+    // references/gates.md): bila direct gagal tapi ref lolos, margin
+    // dihitung dari vs_ref.
+    let mut gate_margin = f64::NAN;
     for (i, clip) in probes.points.iter().enumerate() {
         let fin_path = fin_frames
             .get(clip)
@@ -121,6 +130,17 @@ pub fn gate_frame_identity(
             _ => false,
         };
         let ok = direct || arbiter;
+        // Margin probe: jalur langsung (vs_vod vs max_diff) ATAU jalur
+        // penengah (vs_ref vs max_diff, dan r vs arbiter_max_r).
+        let direct_margin = rel_le(d, probes.max_diff);
+        let arbiter_margin = match (dv, rv) {
+            (Some(dd), Some(_)) => margin_and(
+                rel_le(dd, probes.max_diff),
+                rel_le(r, probes.arbiter_max_r),
+            ),
+            _ => f64::NAN,
+        };
+        gate_margin = margin_and(gate_margin, margin_or(direct_margin, arbiter_margin));
         n_ok += ok as usize;
         let vod_s = clip_to_vod(spec, *clip).unwrap_or(0.0);
         checks.push(check(
@@ -157,6 +177,11 @@ pub fn gate_frame_identity(
         ));
     }
     let total = probes.points.len();
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G7",
         "Frame identity",
@@ -174,7 +199,8 @@ pub fn gate_frame_identity(
         json!({}),
         checks,
         vec!["Probe HARUS menghindari area sticker/overlay, atau pakai F1-vs-referensi sebagai penengah (pelajaran §6.3 Fase 1: probe clip 700 tertutup 3 sticker).".to_string()],
-    ))
+    )
+    .with_margin(margin))
 }
 
 #[cfg(test)]

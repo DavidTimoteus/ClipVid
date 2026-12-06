@@ -3,7 +3,7 @@
 //! badge hijau, gold flash luma lift (mask lingkaran np.mgrid).
 
 use super::pixels::{circle_luma, frac_where, load_rgb};
-use super::report::{GateResult, check, py_round};
+use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
 use super::FrameCache;
 use serde_json::json;
@@ -13,6 +13,9 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
     let vfx = spec.vfx.as_ref().ok_or("spec tidak punya field `vfx`")?;
     let mut checks = vec![];
     let mut n_ok = 0usize;
+    // Margin (audit §7.2): min atas semua cek (fraksi warna/lift vs
+    // ambang masing-masing).
+    let mut gate_margin = f64::NAN;
 
     for s in &vfx.stickers {
         let (x, y, pop) = (s[0], s[1], s[2]);
@@ -25,6 +28,7 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         });
         let ok = red > vfx.sticker_min_red;
         n_ok += ok as usize;
+        gate_margin = margin_and(gate_margin, rel_ge(red, vfx.sticker_min_red));
         checks.push(check(
             &format!("sticker ({x},{y}) pop {pop}"),
             Some(ok),
@@ -43,6 +47,7 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         let gold = frac_where(&img, y0, y1, x0, x1, |r, g, b| r > 200 && g > 180 && b < 100);
         let ok = gold > cp.min_frac;
         n_ok += ok as usize;
+        gate_margin = margin_and(gate_margin, rel_ge(gold, cp.min_frac));
         checks.push(check(
             &format!("cash-pop f{}", cp.frame),
             Some(ok),
@@ -61,6 +66,7 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         let grn = frac_where(&img, y0, y1, x0, x1, |r, g, b| r < 100 && g > 180 && b < 150);
         let ok = grn > bd.min_frac;
         n_ok += ok as usize;
+        gate_margin = margin_and(gate_margin, rel_ge(grn, bd.min_frac));
         checks.push(check(
             &format!("badge f{}", bd.frame),
             Some(ok),
@@ -84,6 +90,7 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         let lift = circle_luma(&a1, cx, cy, fl.radius) - circle_luma(&a0, cx, cy, fl.radius);
         let ok = lift > fl.min_lift;
         n_ok += ok as usize;
+        gate_margin = margin_and(gate_margin, rel_ge(lift, fl.min_lift));
         checks.push(check(
             "gold flash luma lift",
             Some(ok),
@@ -95,6 +102,11 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         ));
     }
 
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G8",
         "VFX presence",
@@ -103,7 +115,8 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         json!({}),
         checks,
         vec![],
-    ))
+    )
+    .with_margin(margin))
 }
 
 /// Frame-frame yang dibutuhkan G8 (untuk ekstraksi terstruktur).

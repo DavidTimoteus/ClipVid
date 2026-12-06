@@ -42,6 +42,16 @@ pub struct GateResult {
     /// Diisi runner (detik, 1 desimal — sama seperti run_gates.py).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub elapsed_s: Option<f64>,
+    /// Margin relatif terhadap ambang penentu (audit §7.2): jarak nilai
+    /// terukur ke ambang, dibagi |ambang| — 0,02 = 2% dari ambang.
+    /// None bila gerbang biner tanpa ambang numerik (G6) atau hasil
+    /// ERROR (tidak ada pengukuran).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub margin: Option<f64>,
+    /// Band margin: "aman" (≥5% dari ambang), "waspada" (2–5%),
+    /// "kritis" (<2%). None bila tidak ada pengukuran (lihat `margin`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub margin_band: Option<String>,
 }
 
 impl GateResult {
@@ -63,7 +73,24 @@ impl GateResult {
             checks,
             notes,
             elapsed_s: None,
+            margin: None,
+            margin_band: None,
         }
+    }
+
+    /// Pasang margin (relatif, sudah dibulatkan 4 desimal) + band-nya.
+    /// None = tidak ada ambang numerik (band ikut None).
+    pub fn with_margin(mut self, margin: Option<f64>) -> Self {
+        self.margin = margin.map(|m| py_round(m, 4));
+        self.margin_band = self.margin.map(|m| margin_band_of(m).to_string());
+        self
+    }
+
+    /// Pasang band saja (gerbang biner seperti G6: PASS → "aman",
+    /// FAIL → "kritis"; margin tetap None karena tak ada ambang).
+    pub fn with_band(mut self, band: &str) -> Self {
+        self.margin_band = Some(band.to_string());
+        self
     }
 
     /// Serialisasi ke `serde_json::Value` (untuk merge laporan).
@@ -106,6 +133,63 @@ pub fn py_float_str(x: f64) -> String {
 /// Format float gaya Python untuk f-string `{x:.2f}` (dipakai note G3).
 pub fn py_fmt2(x: f64) -> String {
     format!("{x:.2}")
+}
+
+/// Band margin (audit §7.2): kritis bila margin < 2% dari ambang,
+/// waspada bila < 5%, selain itu aman. Margin negatif (gerbang FAIL)
+/// selalu kritis.
+pub fn margin_band_of(margin: f64) -> &'static str {
+    if margin < 0.02 {
+        "kritis"
+    } else if margin < 0.05 {
+        "waspada"
+    } else {
+        "aman"
+    }
+}
+
+/// Margin relatif untuk ambang "nilai ≥ ambang": (nilai - ambang) /
+/// |ambang|. Positif = lolos dengan sisa sebesar itu (relatif).
+pub fn rel_ge(value: f64, threshold: f64) -> f64 {
+    let denom = threshold.abs().max(1e-12);
+    (value - threshold) / denom
+}
+
+/// Margin relatif untuk ambang "nilai ≤ ambang": (ambang - nilai) /
+/// |ambang|.
+pub fn rel_le(value: f64, threshold: f64) -> f64 {
+    let denom = threshold.abs().max(1e-12);
+    (threshold - value) / denom
+}
+
+/// Margin relatif untuk ambang pita "|nilai - target| ≤ tol":
+/// (tol - |nilai - target|) / tol.
+pub fn rel_band(value: f64, target: f64, tol: f64) -> f64 {
+    let denom = tol.abs().max(1e-12);
+    (tol - (value - target).abs()) / denom
+}
+
+/// Gabung margin jalur OR (gerbang lolos bila SATU jalur lolos):
+/// ambil yang terbesar, abaikan NaN (jalur tanpa pengukuran).
+/// NaN bila kedua jalur NaN.
+pub fn margin_or(a: f64, b: f64) -> f64 {
+    match (a.is_nan(), b.is_nan()) {
+        (true, true) => f64::NAN,
+        (true, false) => b,
+        (false, true) => a,
+        (false, false) => a.max(b),
+    }
+}
+
+/// Gabung margin jalur AND (gerbang lolos bila SEMUA lolos): ambil
+/// yang terkecil, abaikan NaN. NaN bila keduanya NaN.
+pub fn margin_and(a: f64, b: f64) -> f64 {
+    match (a.is_nan(), b.is_nan()) {
+        (true, true) => f64::NAN,
+        (true, false) => b,
+        (false, true) => a,
+        (false, false) => a.min(b),
+    }
 }
 
 #[cfg(test)]
@@ -158,5 +242,33 @@ mod tests {
         assert_eq!(py_float_str(-14.3), "-14.3");
         assert_eq!(py_float_str(-4.37), "-4.37");
         assert_eq!(py_float_str(0.5), "0.5");
+    }
+
+    #[test]
+    fn margin_band_thresholds() {
+        // Batas audit §7.2: kritis < 2%, waspada < 5%, else aman.
+        assert_eq!(margin_band_of(-0.5), "kritis");
+        assert_eq!(margin_band_of(0.0), "kritis");
+        assert_eq!(margin_band_of(0.0199), "kritis");
+        assert_eq!(margin_band_of(0.02), "waspada");
+        assert_eq!(margin_band_of(0.0499), "waspada");
+        assert_eq!(margin_band_of(0.05), "aman");
+        assert_eq!(margin_band_of(0.61), "aman");
+    }
+
+    #[test]
+    fn margin_helpers_match_audit_table() {
+        // G4 Nenek: corr0 0,914 vs min 0,9 -> (0,914-0,9)/0,9 = 0,0156 kritis.
+        let m = rel_ge(0.914, 0.9);
+        assert!((m - 0.0156).abs() < 1e-3, "G4 margin {m}");
+        assert_eq!(margin_band_of(m), "kritis");
+        // G7 arbiter Nyolong f700: vs_ref 4,67 vs max 12 -> aman.
+        let m7 = rel_le(4.67, 12.0);
+        assert!((m7 - 0.6108).abs() < 1e-3, "G7 margin {m7}");
+        assert_eq!(margin_band_of(m7), "aman");
+        // G3 loudness: -14,04 vs target -14 tol 0,5 -> (0,5-0,04)/0,5.
+        let m3 = rel_band(-14.04, -14.0, 0.5);
+        assert!((m3 - 0.92).abs() < 1e-9, "G3 margin {m3}");
+        assert_eq!(margin_band_of(m3), "aman");
     }
 }

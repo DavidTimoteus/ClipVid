@@ -3,7 +3,7 @@
 //! Fraksi biru = piksel di band bawah im[1750:1920] dengan B > R+30 & B > 80.
 
 use super::pixels::{frac_where, load_rgb};
-use super::report::{GateResult, check, py_round};
+use super::report::{GateResult, check, margin_and, py_round, rel_ge, rel_le};
 use super::spec::GatesSpec;
 use super::FrameCache;
 use serde_json::json;
@@ -12,6 +12,10 @@ pub fn gate_outro(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, S
     let out = spec.outro.as_ref().ok_or("spec tidak punya field `outro`")?;
     let mut checks = vec![];
     let mut n_ok = 0usize;
+    // Margin (audit §7.2): per frame — bila outro diharapkan ADA:
+    // (fraksi - min)/min; bila diharapkan TIDAK ADA: (min - fraksi)/min.
+    // Margin gerbang = min atas semua frame.
+    let mut gate_margin = f64::NAN;
     for f in &out.frames {
         let path = frames
             .get(f)
@@ -22,6 +26,12 @@ pub fn gate_outro(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, S
         });
         let expect = *f >= spec.outro_start;
         let ok = (b > out.min_blue_frac) == expect;
+        let frame_margin = if expect {
+            rel_ge(b, out.min_blue_frac)
+        } else {
+            rel_le(b, out.min_blue_frac)
+        };
+        gate_margin = margin_and(gate_margin, frame_margin);
         n_ok += ok as usize;
         checks.push(check(
             &format!("frame {f}"),
@@ -32,6 +42,11 @@ pub fn gate_outro(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, S
             ],
         ));
     }
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G10",
         "Outro residue",
@@ -40,7 +55,8 @@ pub fn gate_outro(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, S
         json!({}),
         checks,
         vec!["Frame 780 TIDAK dicek — outro fade-in dari hitam (v5 f780 juga 0,000).".to_string()],
-    ))
+    )
+    .with_margin(margin))
 }
 
 /// Frame-frame yang dibutuhkan G10 (untuk ekstraksi terstruktur).

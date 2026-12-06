@@ -1,0 +1,25 @@
+{
+  "audio_hash": null,
+  "binary_md5": "dd3ebaf4ba68f2f7b4e0455824afaa2c",
+  "command": "render",
+  "extra": {},
+  "fframes_rev": "8a151fc9bcc9f26a61c642f394f5f8d7b5734148",
+  "frames": 1458,
+  "git_rev": null,
+  "output": {
+    "ffprobe": null,
+    "md5": null,
+    "path": "/tmp/rr-p7-neg.mp4"
+  },
+  "peak_rss_mb": 7.59,
+  "range": "0s..2s",
+  "run_id": "render-1796577555",
+  "rustc": "rustc 1.100.1 (20ddd0171 2026-11-25)",
+  "spec": "fase5e/work/nenek_v2_5e_clip.json",
+  "spec_sha256": "c55153950ac37a4c3842c27fa550a594390c5f22f88fb99a760084d786a218d8",
+  "stage_seconds": null,
+  "started_utc": "2026-12-06T17:19:15Z",
+  "success": false,
+  "video_hash": null,
+  "wall_seconds": 0.22
+}

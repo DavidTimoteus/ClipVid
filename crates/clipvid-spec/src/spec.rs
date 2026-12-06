@@ -498,8 +498,7 @@ impl ClipSpec {
     pub fn load(path: &Path) -> Result<Self, String> {
         let text = std::fs::read_to_string(path)
             .map_err(|e| format!("baca spec {}: {e}", path.display()))?;
-        serde_json::from_str(&text)
-            .map_err(|e| format!("parse spec {}: {e}", path.display()))
+        serde_json::from_str(&text).map_err(|e| format!("parse spec {}: {e}", path.display()))
     }
 
     /// Durasi total klip dalam detik.
@@ -566,7 +565,10 @@ impl ClipSpec {
             );
         }
         if self.segments.is_empty() {
-            err(&mut v, "segments: kosong — klip butuh minimal 1 segmen".into());
+            err(
+                &mut v,
+                "segments: kosong — klip butuh minimal 1 segmen".into(),
+            );
         }
         let seg_frames: usize = self.segments.iter().map(|s| s.frames).sum();
         if seg_frames + self.outro.frames != self.total_frames {
@@ -731,7 +733,10 @@ impl ClipSpec {
         // Captions.
         let cap = &self.captions;
         if !(10..=200).contains(&cap.size) {
-            err(&mut v, format!("captions.size: {} di luar 10..=200", cap.size));
+            err(
+                &mut v,
+                format!("captions.size: {} di luar 10..=200", cap.size),
+            );
         }
         if !(100..=1000).contains(&cap.weight) {
             err(
@@ -742,7 +747,10 @@ impl ClipSpec {
         if !(0.5..=3.0).contains(&cap.line_height) {
             err(
                 &mut v,
-                format!("captions.line_height: {} di luar 0.5..=3.0", cap.line_height),
+                format!(
+                    "captions.line_height: {} di luar 0.5..=3.0",
+                    cap.line_height
+                ),
             );
         }
         // Gaya caption v5 (field baru — default = gaya lama, tetap valid).
@@ -772,7 +780,10 @@ impl ClipSpec {
             }
         }
         let r = cap.rect;
-        if r[0] < 0.0 || r[1] < 0.0 || r[2] <= 0.0 || r[3] <= 0.0
+        if r[0] < 0.0
+            || r[1] < 0.0
+            || r[2] <= 0.0
+            || r[3] <= 0.0
             || r[0] + r[2] > self.width as f64 + EPS
             || r[1] + r[3] > self.height as f64 + EPS
         {
@@ -793,13 +804,16 @@ impl ClipSpec {
         for (i, b) in self.bgm.iter().enumerate() {
             let p = format!("bgm[{i}] ({})", b.file);
             if b.end <= b.start || b.start < 0.0 || b.end > self.total_seconds() + EPS {
-                err(&mut v, format!("{p}: range [{}, {}] di luar klip", b.start, b.end));
+                err(
+                    &mut v,
+                    format!("{p}: range [{}, {}] di luar klip", b.start, b.end),
+                );
             }
             if b.fade_in < 0.0 || b.fade_out < 0.0 || b.fade_in + b.fade_out >= (b.end - b.start) {
                 err(&mut v, format!("{p}: fade_in/fade_out tidak valid"));
             }
             if let DuckSpec::Depth { db } = b.duck {
-                if !( -30.0..=0.0).contains(&db) {
+                if !(-30.0..=0.0).contains(&db) {
                     err(&mut v, format!("{p}.duck.db: {db} di luar -30..=0"));
                 }
             }
@@ -826,7 +840,11 @@ impl ClipSpec {
 
         // VFX.
         let check_rect = |v: &mut Validation, what: &str, x: f64, y: f64, w: f64, h: f64| {
-            if x < 0.0 || y < 0.0 || x + w > self.width as f64 + EPS || y + h > self.height as f64 + EPS {
+            if x < 0.0
+                || y < 0.0
+                || x + w > self.width as f64 + EPS
+                || y + h > self.height as f64 + EPS
+            {
                 v.errors.push(format!(
                     "{what}: rect ({x}, {y}, {w}, {h}) di luar kanvas {}x{}",
                     self.width, self.height
@@ -838,14 +856,7 @@ impl ClipSpec {
             err(&mut v, "vfx.sticker_style: w/h/font_size harus > 0".into());
         }
         for (i, s) in self.vfx.stickers.iter().enumerate() {
-            check_rect(
-                &mut v,
-                &format!("vfx.stickers[{i}]"),
-                s.x,
-                s.y,
-                st.w,
-                st.h,
-            );
+            check_rect(&mut v, &format!("vfx.stickers[{i}]"), s.x, s.y, st.w, st.h);
             if s.pop_frame >= self.total_frames || s.until_frame > self.total_frames {
                 err(
                     &mut v,
@@ -898,7 +909,10 @@ impl ClipSpec {
         check_frames(&mut v, "watermark.frames", self.watermark.frames);
         check_frames(&mut v, "banner.frames", self.banner.frames);
         if !(0.0..=1.0).contains(&self.grain.opacity) {
-            err(&mut v, format!("grain.opacity: {} di luar 0..=1", self.grain.opacity));
+            err(
+                &mut v,
+                format!("grain.opacity: {} di luar 0..=1", self.grain.opacity),
+            );
         }
         if self.torn_cut.until_frame > self.total_frames {
             err(
@@ -952,10 +966,10 @@ impl ClipSpec {
 
 /// Baca file word-track JSON.
 pub fn load_captions_file(path: &Path) -> Result<Vec<Cue>, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|e| format!("baca {}: {e}", path.display()))?;
-    let file: CaptionsFile = serde_json::from_str(&text)
-        .map_err(|e| format!("parse {}: {e}", path.display()))?;
+    let text =
+        std::fs::read_to_string(path).map_err(|e| format!("baca {}: {e}", path.display()))?;
+    let file: CaptionsFile =
+        serde_json::from_str(&text).map_err(|e| format!("parse {}: {e}", path.display()))?;
     Ok(file.cues)
 }
 
@@ -1043,7 +1057,8 @@ mod tests {
         assert!(
             v.is_ok(),
             "spec contoh harus lolos validasi, error: {:?} (warning: {:?})",
-            v.errors, v.warnings
+            v.errors,
+            v.warnings
         );
         assert_eq!(spec.total_frames, 1014);
         assert_eq!(spec.segments.len(), 3);
@@ -1057,15 +1072,15 @@ mod tests {
     /// spec Nyolong (tanpa field baru — lihat `spec_fidelity_matches_fase1`).
     #[test]
     fn pilot_nenek_spec_with_v5_caption_fields_passes() {
-        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../fase4-pilot/pilot");
-        let spec = ClipSpec::load(&base.join("clip.json"))
-            .expect("spec pilot Nenek harus bisa di-parse");
+        let base = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fase4-pilot/pilot");
+        let spec =
+            ClipSpec::load(&base.join("clip.json")).expect("spec pilot Nenek harus bisa di-parse");
         let v = spec.validate(&base.join("media"));
         assert!(
             v.is_ok(),
             "spec pilot harus lolos validasi, error: {:?} (warning: {:?})",
-            v.errors, v.warnings
+            v.errors,
+            v.warnings
         );
         assert_eq!(spec.captions.hero_size, Some(80));
         assert!((spec.captions.italic_skew_deg - 12.0).abs() < f64::EPSILON);

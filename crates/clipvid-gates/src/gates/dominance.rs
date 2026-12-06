@@ -22,7 +22,7 @@
 //! dipantau harness (tol |Δr| ≤ 0,001).
 
 use super::audio::{AudioCtx, SignalId, onset_of, onset_rise};
-use super::report::{GateResult, check, py_round};
+use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use serde_json::json;
 
 /// `C.xcorr_lag(a, b, max_ms=60, sr=48000)` — lag (ms) + peak korelasi
@@ -67,6 +67,9 @@ pub fn gate_dominance(ctx: &mut AudioCtx) -> Result<GateResult, String> {
     let spec = ctx.spec.clone();
     let (rise_s, nf) = onset_rise(&ctx.f1);
     let mut checks = vec![];
+    // Margin (audit §7.2): min atas semua cek penentu — onset tiap
+    // batas ((tol - |d|)/tol) dan korelasi broadband ((corr0-min)/min).
+    let mut gate_margin = f64::NAN;
     for dom in &spec.dominance {
         let w = ctx
             .words
@@ -78,6 +81,11 @@ pub fn gate_dominance(ctx: &mut AudioCtx) -> Result<GateResult, String> {
             ))?;
         let det = onset_of(&rise_s, nf, w.start);
         let d = det - w.start;
+        // Margin onset: (tol - |d|) / tol — 1,0 bila onset tepat.
+        gate_margin = margin_and(
+            gate_margin,
+            (dom.tol as f64 - d.abs() as f64) / (dom.tol as f64).max(1e-12),
+        );
         checks.push(check(
             &format!("batas {}: \"{}\" onset", dom.boundary, dom.first_word),
             Some(d.abs() <= dom.tol),
@@ -132,6 +140,7 @@ pub fn gate_dominance(ctx: &mut AudioCtx) -> Result<GateResult, String> {
     } else {
         0.0
     };
+    gate_margin = margin_and(gate_margin, rel_ge(corr0, spec.dominance_corr0_min));
     checks.push(check(
         "Korelasi broadband dialog @ lag 0 (F1-vs-RAW)",
         Some(corr0 >= spec.dominance_corr0_min),
@@ -149,6 +158,11 @@ pub fn gate_dominance(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         .filter(|c| c.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
         .count();
     let ok = n_ok == decisive.len();
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G4",
         "Dominance + A/V offset",
@@ -157,7 +171,8 @@ pub fn gate_dominance(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         json!({}),
         checks,
         vec!["xcorr SELURUH klip -5,1 ms adalah artefak (outro + beda mix), BUKAN offset A/V — yang menentukan adalah korelasi dialog @ lag 0.".to_string()],
-    ))
+    )
+    .with_margin(margin))
 }
 
 #[cfg(test)]

@@ -13,6 +13,10 @@ from pathlib import Path
 def strip_volatile(v):
     if isinstance(v, dict):
         v.pop("elapsed_s", None)
+        # Margin + band adalah metadata turunan (audit §7.2) — baseline
+        # Python lama tidak punya field ini; bandingkan pengukurannya.
+        v.pop("margin", None)
+        v.pop("margin_band", None)
         for x in v.values():
             strip_volatile(x)
     elif isinstance(v, list):

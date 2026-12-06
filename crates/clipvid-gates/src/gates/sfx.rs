@@ -19,7 +19,9 @@
 //! > 0,005 dari Python, itu sinyal investigasi, bukan toleransi.
 
 use super::audio::{AudioCtx, SignalId, numpy_slice, pearson, wav_corr};
-use super::report::{GateResult, py_round};
+use super::report::{
+    GateResult, margin_and, margin_or, py_round, rel_ge,
+};
 use serde_json::json;
 
 /// Median ala `np.median` (rata-rata dua tengah bila n genap).
@@ -68,6 +70,10 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
     let f1_rms = dec.f1_dialog_rms;
     let min_ratio = spec.sfx_decomp_min_peak_baseline;
     let mut checks = vec![];
+    // Margin gerbang (audit §7.2): per SFX = max margin jalur OR
+    // (template vs dekomposisi — gerbang lolos bila satu jalur lolos);
+    // margin gerbang = min atas semua SFX.
+    let mut gate_margin = f64::NAN;
 
     for sfx in &spec.sfx {
         let tpath = ctx.template_path(&sfx.template);
@@ -75,6 +81,9 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         let (lo, hi) = (sfx.band[0], sfx.band[1]);
         let (start, dur) = (sfx.start, sfx.dur);
         let tpl_ok: bool;
+        // Diisi di kedua cabang (wav/env) sebelum dipakai — tanpa
+        // nilai awal supaya compiler tidak mengeluh dead assignment.
+        let tpl_margin: f64;
         let mut detail: Vec<(&str, serde_json::Value)> = vec![];
         if sfx.kind == "wav" {
             let tb = ctx.band(&tsig, lo, hi)?;
@@ -88,6 +97,7 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
                 (None, 0)
             };
             tpl_ok = rf > 0.3;
+            tpl_margin = rel_ge(rf, 0.3);
             detail.push(("template_r_f1", json!(py_round(rf, 3))));
             detail.push((
                 "template_r_v5",
@@ -117,6 +127,7 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
             };
             let rc = corr_or_nan(te, cf)?;
             tpl_ok = rf > 0.5 && rf > rc + 0.2;
+            tpl_margin = margin_and(rel_ge(rf, 0.5), rel_ge(rf, rc + 0.2));
             detail.push(("template_env_r_f1", json!(py_round(rf, 3))));
             detail.push((
                 "template_env_r_v5",
@@ -160,6 +171,10 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
             if tpl_ok { "template" } else { "" },
             if dec_ok { "+decomp" } else { "" }
         );
+        // Margin SFX ini: jalur OR — yang menentukan adalah jalur
+        // yang (paling) lolos; bila dua-duanya gagal, yang paling
+        // dekat dengan ambang (negatif terkecil magnitude-nya).
+        gate_margin = margin_and(gate_margin, margin_or(tpl_margin, rel_ge(ratio, min_ratio)));
         let mut extra: Vec<(&str, serde_json::Value)> = vec![
             ("name", json!(sfx.name)),
             ("start_frame", json!(start)),
@@ -180,6 +195,11 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         .filter(|c| c.get("ok").and_then(|v| v.as_bool()).unwrap_or(false))
         .count();
     let total = checks.len();
+    let margin = if gate_margin.is_nan() {
+        None
+    } else {
+        Some(gate_margin)
+    };
     Ok(GateResult::new(
         "G1",
         "SFX sync",
@@ -192,7 +212,8 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         }),
         checks,
         vec!["Template langsung gagal untuk SFX yang tenggelam di bawah dialog+BGM (scratch, Faaah) — itu keterbatasan metode, bukan cacat render; dekomposisi adalah buktinya.".to_string()],
-    ))
+    )
+    .with_margin(margin))
 }
 
 #[cfg(test)]
