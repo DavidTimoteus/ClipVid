@@ -12,11 +12,14 @@
 //! 3. Kembalikan Vec<GateResult> dalam urutan ALL_GATES Python — merge
 //!    dengan hasil Python dilakukan di wrapper.rs.
 //!
-//! Hitung invokasi ffmpeg: runner menghitung sendiri (ekstraksi gabungan
-//! + v5 + src + blackdetect + ebur128 + loudnorm + decode audio unik).
+//! Hitung invokasi ffmpeg: runner menghitung sendiri (ekstraksi
+//!   gabungan + v5 + src + blackdetect + decode stereo G3 (ebur128
+//!   native) + decode audio unik). G3 tidak lagi memanggil filter
+//!   `ebur128` / `loudnorm` (Minggu 5-A, roadmap §8.1) — 1 invokasi
+//!   decode stereo.
 //! Bila semua 11 gerbang native, wrapper TIDAK memanggil run_gates.py
-//! sama sekali — `build_ctx` Python (decode f1/v5/raw eager) tidak
-//! dibangun, jadi tidak ada double-decode (Tugas 4 Stage 3).
+//!   sama sekali — `build_ctx` Python (decode f1/v5/raw eager) tidak
+//!   dibangun, jadi tidak ada double-decode (Tugas 4 Stage 3).
 
 use super::audio::AudioCtx;
 use super::bgm;
@@ -226,7 +229,7 @@ pub fn run_native(
                     cut_count::gate_cut_count(spec)
                 }
                 "G3" => {
-                    invocations += 2; // ebur128 + loudnorm
+                    invocations += 1; // decode stereo -> ebur128 native (§8.1)
                     loudnorm::gate_loudnorm(spec)
                 }
                 "G7" => {

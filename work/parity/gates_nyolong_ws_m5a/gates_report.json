@@ -1,0 +1,1192 @@
+{
+  "clip": "Nyolong 5e (L1 Bt709 + L2 48kHz) — rebuild dari template Fase 3 + patch fase5e/src/lib.rs",
+  "elapsed_s": 50.9,
+  "gates_pass": 11,
+  "gates_total": 11,
+  "render": "/home/hatch/workspace/motion-klip/super-engine-rust/fase5e/out/nyolong_5e.mp4",
+  "render_md5": "16e642ee29adb5120ac018e8b92c53da",
+  "results": [
+    {
+      "checks": [
+        {
+          "decomp_baseline": 0.0111,
+          "decomp_env_r": 0.396,
+          "decomp_peak": 0.2318,
+          "decomp_peak_baseline": 20.85,
+          "name": "ka-ching",
+          "ok": true,
+          "start_frame": 450,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.51,
+          "template_r_v5": 0.548,
+          "via": "template+decomp"
+        },
+        {
+          "control_r": -0.379,
+          "decomp_baseline": 0.0374,
+          "decomp_env_r": -0.064,
+          "decomp_peak": 0.4016,
+          "decomp_peak_baseline": 10.74,
+          "name": "scratch",
+          "ok": true,
+          "start_frame": 565,
+          "template_env_r_f1": 0.172,
+          "template_env_r_v5": 0.273,
+          "via": "+decomp"
+        },
+        {
+          "decomp_baseline": 0.0044,
+          "decomp_env_r": 0.842,
+          "decomp_peak": 0.0744,
+          "decomp_peak_baseline": 17.02,
+          "name": "sub-bass",
+          "ok": true,
+          "start_frame": 566,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.814,
+          "template_r_v5": 0.85,
+          "via": "template+decomp"
+        },
+        {
+          "decomp_baseline": 0.09,
+          "decomp_env_r": 0.13,
+          "decomp_peak": 0.2735,
+          "decomp_peak_baseline": 3.04,
+          "name": "WOMP WOMP",
+          "ok": true,
+          "start_frame": 643,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.394,
+          "template_r_v5": 0.358,
+          "via": "template+decomp"
+        },
+        {
+          "decomp_baseline": 0.1796,
+          "decomp_env_r": 0.347,
+          "decomp_peak": 0.3611,
+          "decomp_peak_baseline": 2.01,
+          "name": "AKH",
+          "ok": true,
+          "start_frame": 674,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.335,
+          "template_r_v5": 0.105,
+          "via": "template+decomp"
+        },
+        {
+          "decomp_baseline": 0.1892,
+          "decomp_env_r": 0.254,
+          "decomp_peak": 0.2715,
+          "decomp_peak_baseline": 1.43,
+          "name": "BRUH",
+          "ok": true,
+          "start_frame": 747,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.657,
+          "template_r_v5": 0.731,
+          "via": "template+decomp"
+        },
+        {
+          "decomp_baseline": 0.133,
+          "decomp_env_r": -0.722,
+          "decomp_peak": 0.3566,
+          "decomp_peak_baseline": 2.68,
+          "name": "Faaah #1",
+          "ok": true,
+          "start_frame": 641,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.159,
+          "template_r_v5": 0.043,
+          "via": "+decomp"
+        },
+        {
+          "decomp_baseline": 0.1675,
+          "decomp_env_r": -0.21,
+          "decomp_peak": 0.3611,
+          "decomp_peak_baseline": 2.16,
+          "name": "Faaah #2",
+          "ok": true,
+          "start_frame": 666,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.189,
+          "template_r_v5": 0.176,
+          "via": "+decomp"
+        },
+        {
+          "decomp_baseline": 0.216,
+          "decomp_env_r": 0.459,
+          "decomp_peak": 0.297,
+          "decomp_peak_baseline": 1.37,
+          "name": "Faaah #3",
+          "ok": true,
+          "start_frame": 691,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.098,
+          "template_r_v5": 0.052,
+          "via": "+decomp"
+        },
+        {
+          "decomp_baseline": 0.2074,
+          "decomp_env_r": 0.684,
+          "decomp_peak": 0.3172,
+          "decomp_peak_baseline": 1.53,
+          "name": "Faaah #4",
+          "ok": true,
+          "start_frame": 716,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.192,
+          "template_r_v5": 0.12,
+          "via": "+decomp"
+        },
+        {
+          "decomp_baseline": 0.1988,
+          "decomp_env_r": -0.075,
+          "decomp_peak": 0.2715,
+          "decomp_peak_baseline": 1.37,
+          "name": "Faaah #5",
+          "ok": true,
+          "start_frame": 741,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.2,
+          "template_r_v5": 0.192,
+          "via": "+decomp"
+        }
+      ],
+      "elapsed_s": 1.3,
+      "evidence": {
+        "decomp_gain_raw_to_f1": 0.446,
+        "decomp_resid_dialog_rms": 0.0476,
+        "f1_dialog_rms": 0.1433
+      },
+      "id": "G1",
+      "margin": 0.0925,
+      "margin_band": "aman",
+      "name": "SFX sync",
+      "notes": [
+        "Template langsung gagal untuk SFX yang tenggelam di bawah dialog+BGM (scratch, Faaah) — itu keterbatasan metode, bukan cacat render; dekomposisi adalah buktinya."
+      ],
+      "status": "PASS",
+      "summary": "11/11 SFX terbukti di frame yang benar"
+    },
+    {
+      "checks": [
+        {
+          "name": "BGM presence Scheming Weasel 0-8s",
+          "ok": null,
+          "template_lag_ms": 0.0,
+          "template_r_f1": 0.069
+        },
+        {
+          "name": "BGM presence Covert Affair 8-12.9s",
+          "ok": null,
+          "template_lag_ms": 1.0,
+          "template_r_f1": 0.017
+        },
+        {
+          "gap_rms": 0.0706,
+          "name": "Ducking langsung (mix, gap/voice) — informatif",
+          "note": "dialog mendominasi pita di jendela voice; bukan penentu",
+          "ok": null,
+          "ratio": 0.69,
+          "voice_rms": 0.102
+        },
+        {
+          "gap_rms": 0.0202,
+          "name": "Ducking diff (BGM-band, gap/voice)",
+          "ok": true,
+          "ratio": 1.65,
+          "voice_rms": 0.0122
+        },
+        {
+          "mean_gain_gap": 0.334,
+          "mean_gain_voice": 0.183,
+          "name": "Ducking dinamis (gain/0,5 dtk, gap/voice)",
+          "ok": true,
+          "ratio": 1.83,
+          "target": 1.15
+        }
+      ],
+      "elapsed_s": 0.5,
+      "evidence": {
+        "scheming_gain_stable": "lihat gain/0,5 dtk di checks"
+      },
+      "id": "G2",
+      "margin": 0.5905,
+      "margin_band": "aman",
+      "name": "BGM presence + ducking",
+      "notes": [
+        "Covert template r~0,01 di F1 MAUPUN v5 — korelasi langsung tenggelam oleh voice; bukti presence Covert adalah dekomposisi + ducking, bukan r."
+      ],
+      "status": "PASS",
+      "summary": "ducking dinamis 1.83x (target >1.15x)"
+    },
+    {
+      "checks": [
+        {
+          "name": "Integrated loudness (ebur128)",
+          "ok": true,
+          "target": -14.0,
+          "tol": 0.5,
+          "value_lufs": -14.34
+        },
+        {
+          "max": -1.0,
+          "name": "True peak (loudnorm input_tp)",
+          "ok": true,
+          "value_dbtp": -4.37
+        },
+        {
+          "name": "Loudness range (ebur128)",
+          "ok": null,
+          "value_lu": 8.5
+        }
+      ],
+      "elapsed_s": 0.2,
+      "evidence": {
+        "ebur128": {
+          "integrated": -14.34,
+          "lra": 8.5,
+          "source": "ebur128-native-0.1.11",
+          "true_peak": -4.37
+        },
+        "loudnorm_single_pass": null
+      },
+      "id": "G3",
+      "margin": 0.3286,
+      "margin_band": "aman",
+      "name": "Loudnorm",
+      "notes": [
+        "LUFS + true peak diukur crate ebur128 native (roadmap §8.1) — parity vs ffmpeg loudnorm: ΔLUFS ≤ 0,06, ΔTP 0,00 dB (4 render, 7 Des 2026).",
+        "Kalibrasi master gain fframes tidak 1:1 (limiter -1 dBFS memangkas ~1,9 dB di gain 0) — selisih 0,3 LU dari target masih di dalam toleransi, tidak dikejar."
+      ],
+      "status": "PASS",
+      "summary": "ebur128 -14.34 LUFS, TP -4.37 dBTP (target -14.0 ±0.5, TP ≤ -1.0)"
+    },
+    {
+      "checks": [
+        {
+          "delta_frames": 2,
+          "detected_frame": 454,
+          "name": "batas 452: \"guys,\" onset",
+          "ok": true,
+          "tol_frames": 2
+        },
+        {
+          "delta_frames": -3,
+          "detected_frame": 535,
+          "name": "batas 532: \"Nice.\" onset",
+          "ok": true,
+          "tol_frames": 3
+        },
+        {
+          "lag_ms": -5.0,
+          "name": "xcorr F1-vs-v5 jendela 422..482f",
+          "ok": null,
+          "r": 0.839
+        },
+        {
+          "lag_ms": -5.3,
+          "name": "xcorr F1-vs-v5 jendela 502..562f",
+          "ok": null,
+          "r": 0.638
+        },
+        {
+          "min": 0.9,
+          "name": "Korelasi broadband dialog @ lag 0 (F1-vs-RAW)",
+          "ok": true,
+          "r": 0.976
+        }
+      ],
+      "elapsed_s": 0.7,
+      "evidence": {},
+      "id": "G4",
+      "margin": 0.0,
+      "margin_band": "kritis",
+      "name": "Dominance + A/V offset",
+      "notes": [
+        "xcorr SELURUH klip -5,1 ms adalah artefak (outro + beda mix), BUKAN offset A/V — yang menentukan adalah korelasi dialog @ lag 0."
+      ],
+      "status": "PASS",
+      "summary": "3/3 cek penentu lolos"
+    },
+    {
+      "checks": [
+        {
+          "count": 18,
+          "min_count": 15,
+          "name": "kata dalam toleransi",
+          "ok": true,
+          "total": 31
+        }
+      ],
+      "elapsed_s": 0.0,
+      "evidence": {
+        "flags": [
+          {
+            "delta_frames": -5,
+            "word": "ada"
+          },
+          {
+            "delta_frames": 6,
+            "word": "depan,"
+          },
+          {
+            "delta_frames": -5,
+            "word": "Uh,"
+          },
+          {
+            "delta_frames": 4,
+            "word": "nice"
+          },
+          {
+            "delta_frames": 6,
+            "word": "kita"
+          },
+          {
+            "delta_frames": 4,
+            "word": "jangan"
+          },
+          {
+            "delta_frames": -6,
+            "word": "bilang"
+          },
+          {
+            "delta_frames": -5,
+            "word": "berhasil"
+          },
+          {
+            "delta_frames": -5,
+            "word": "nyolong."
+          },
+          {
+            "delta_frames": 4,
+            "word": "Eh,"
+          },
+          {
+            "delta_frames": 4,
+            "word": "gak"
+          },
+          {
+            "delta_frames": -5,
+            "word": "gak"
+          },
+          {
+            "delta_frames": -5,
+            "word": "enggak"
+          }
+        ]
+      },
+      "id": "G5",
+      "margin": 0.2,
+      "margin_band": "aman",
+      "name": "Word audit",
+      "notes": [
+        "Flag yang tersisa sejenis artefak metode (kata tengah kalimat, serangan lembut) — sama polanya di v5."
+      ],
+      "status": "PASS",
+      "summary": "18/31 kata dalam ±3f (band v5: 15/31)"
+    },
+    {
+      "checks": [
+        {
+          "count": 0,
+          "name": "segmen hitam",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 3.3,
+      "evidence": {
+        "black_segments": []
+      },
+      "id": "G6",
+      "margin_band": "aman",
+      "name": "CUT COUNT",
+      "notes": [
+        "blackdetect=d=0.1 default + -an (pic_th BUKAN ambang piksel — pelajaran 1 Des)."
+      ],
+      "status": "PASS",
+      "summary": "0 segmen hitam (blackdetect default)"
+    },
+    {
+      "checks": [
+        {
+          "full_luma": 80.7,
+          "gameplay_crop_luma": 46.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 422",
+          "ok": true
+        },
+        {
+          "full_luma": 73.5,
+          "gameplay_crop_luma": 41.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 424",
+          "ok": true
+        },
+        {
+          "full_luma": 66.9,
+          "gameplay_crop_luma": 37.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 426",
+          "ok": true
+        },
+        {
+          "full_luma": 60.8,
+          "gameplay_crop_luma": 33.6,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 428",
+          "ok": true
+        },
+        {
+          "full_luma": 55.5,
+          "gameplay_crop_luma": 30.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 430",
+          "ok": true
+        },
+        {
+          "full_luma": 50.6,
+          "gameplay_crop_luma": 26.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 432",
+          "ok": true
+        },
+        {
+          "full_luma": 46.8,
+          "gameplay_crop_luma": 22.7,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 434",
+          "ok": true
+        },
+        {
+          "full_luma": 43.5,
+          "gameplay_crop_luma": 19.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 436",
+          "ok": true
+        },
+        {
+          "full_luma": 41.4,
+          "gameplay_crop_luma": 16.5,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 438",
+          "ok": true
+        },
+        {
+          "full_luma": 40.3,
+          "gameplay_crop_luma": 14.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 440",
+          "ok": true
+        },
+        {
+          "full_luma": 39.6,
+          "gameplay_crop_luma": 13.5,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 442",
+          "ok": true
+        },
+        {
+          "full_luma": 39.6,
+          "gameplay_crop_luma": 12.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 444",
+          "ok": true
+        },
+        {
+          "full_luma": 40.9,
+          "gameplay_crop_luma": 13.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 446",
+          "ok": true
+        },
+        {
+          "full_luma": 42.3,
+          "gameplay_crop_luma": 13.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 448",
+          "ok": true
+        },
+        {
+          "full_luma": 43.9,
+          "gameplay_crop_luma": 14.5,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 450",
+          "ok": true
+        },
+        {
+          "full_luma": 45.1,
+          "gameplay_crop_luma": 15.7,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 452",
+          "ok": true
+        },
+        {
+          "full_luma": 47.4,
+          "gameplay_crop_luma": 16.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 454",
+          "ok": true
+        },
+        {
+          "full_luma": 47.7,
+          "gameplay_crop_luma": 16.6,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 456",
+          "ok": true
+        },
+        {
+          "full_luma": 47.9,
+          "gameplay_crop_luma": 16.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 458",
+          "ok": true
+        },
+        {
+          "full_luma": 47.7,
+          "gameplay_crop_luma": 16.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 460",
+          "ok": true
+        },
+        {
+          "full_luma": 47.8,
+          "gameplay_crop_luma": 17.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 462",
+          "ok": true
+        },
+        {
+          "full_luma": 48.5,
+          "gameplay_crop_luma": 17.7,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 464",
+          "ok": true
+        },
+        {
+          "full_luma": 48.5,
+          "gameplay_crop_luma": 17.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 466",
+          "ok": true
+        },
+        {
+          "full_luma": 48.9,
+          "gameplay_crop_luma": 18.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 468",
+          "ok": true
+        },
+        {
+          "full_luma": 49.6,
+          "gameplay_crop_luma": 19.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 470",
+          "ok": true
+        },
+        {
+          "full_luma": 50.0,
+          "gameplay_crop_luma": 19.7,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 472",
+          "ok": true
+        },
+        {
+          "full_luma": 50.7,
+          "gameplay_crop_luma": 20.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 474",
+          "ok": true
+        },
+        {
+          "full_luma": 51.3,
+          "gameplay_crop_luma": 20.6,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 476",
+          "ok": true
+        },
+        {
+          "full_luma": 51.5,
+          "gameplay_crop_luma": 21.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 478",
+          "ok": true
+        },
+        {
+          "full_luma": 50.7,
+          "gameplay_crop_luma": 21.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 480",
+          "ok": true
+        },
+        {
+          "full_luma": 51.6,
+          "gameplay_crop_luma": 22.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 452: frame 482",
+          "ok": true
+        },
+        {
+          "full_luma": 55.1,
+          "gameplay_crop_luma": 20.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 502",
+          "ok": true
+        },
+        {
+          "full_luma": 51.9,
+          "gameplay_crop_luma": 18.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 504",
+          "ok": true
+        },
+        {
+          "full_luma": 49.3,
+          "gameplay_crop_luma": 17.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 506",
+          "ok": true
+        },
+        {
+          "full_luma": 46.8,
+          "gameplay_crop_luma": 16.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 508",
+          "ok": true
+        },
+        {
+          "full_luma": 44.9,
+          "gameplay_crop_luma": 15.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 510",
+          "ok": true
+        },
+        {
+          "full_luma": 43.2,
+          "gameplay_crop_luma": 16.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 512",
+          "ok": true
+        },
+        {
+          "full_luma": 41.7,
+          "gameplay_crop_luma": 16.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 514",
+          "ok": true
+        },
+        {
+          "full_luma": 41.1,
+          "gameplay_crop_luma": 16.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 516",
+          "ok": true
+        },
+        {
+          "full_luma": 40.8,
+          "gameplay_crop_luma": 16.6,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 518",
+          "ok": true
+        },
+        {
+          "full_luma": 40.5,
+          "gameplay_crop_luma": 16.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 520",
+          "ok": true
+        },
+        {
+          "full_luma": 40.0,
+          "gameplay_crop_luma": 16.7,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 522",
+          "ok": true
+        },
+        {
+          "full_luma": 40.1,
+          "gameplay_crop_luma": 17.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 524",
+          "ok": true
+        },
+        {
+          "full_luma": 40.8,
+          "gameplay_crop_luma": 17.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 526",
+          "ok": true
+        },
+        {
+          "full_luma": 42.2,
+          "gameplay_crop_luma": 17.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 528",
+          "ok": true
+        },
+        {
+          "full_luma": 44.3,
+          "gameplay_crop_luma": 18.6,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 530",
+          "ok": true
+        },
+        {
+          "full_luma": 45.8,
+          "gameplay_crop_luma": 19.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 532",
+          "ok": true
+        },
+        {
+          "full_luma": 45.9,
+          "gameplay_crop_luma": 19.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 534",
+          "ok": true
+        },
+        {
+          "full_luma": 46.4,
+          "gameplay_crop_luma": 20.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 536",
+          "ok": true
+        },
+        {
+          "full_luma": 46.6,
+          "gameplay_crop_luma": 20.3,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 538",
+          "ok": true
+        },
+        {
+          "full_luma": 45.6,
+          "gameplay_crop_luma": 20.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 540",
+          "ok": true
+        },
+        {
+          "full_luma": 46.0,
+          "gameplay_crop_luma": 20.2,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 542",
+          "ok": true
+        },
+        {
+          "full_luma": 46.1,
+          "gameplay_crop_luma": 20.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 544",
+          "ok": true
+        },
+        {
+          "full_luma": 46.0,
+          "gameplay_crop_luma": 19.8,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 546",
+          "ok": true
+        },
+        {
+          "full_luma": 46.3,
+          "gameplay_crop_luma": 20.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 548",
+          "ok": true
+        },
+        {
+          "full_luma": 46.2,
+          "gameplay_crop_luma": 19.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 550",
+          "ok": true
+        },
+        {
+          "full_luma": 46.1,
+          "gameplay_crop_luma": 19.9,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 552",
+          "ok": true
+        },
+        {
+          "full_luma": 46.4,
+          "gameplay_crop_luma": 20.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 554",
+          "ok": true
+        },
+        {
+          "full_luma": 46.4,
+          "gameplay_crop_luma": 20.1,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 556",
+          "ok": true
+        },
+        {
+          "full_luma": 46.3,
+          "gameplay_crop_luma": 20.0,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 558",
+          "ok": true
+        },
+        {
+          "full_luma": 46.4,
+          "gameplay_crop_luma": 20.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 560",
+          "ok": true
+        },
+        {
+          "full_luma": 46.2,
+          "gameplay_crop_luma": 20.4,
+          "min_full_luma": 8,
+          "min_game_luma": 12,
+          "name": "dissolve 532: frame 562",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 2.9,
+      "evidence": {
+        "boundaries": [
+          452,
+          532
+        ],
+        "half_window": 30,
+        "worst_frame": {
+          "boundary": 452,
+          "frame": 444,
+          "full": 39.58234857253086,
+          "game": 12.866963541666667
+        }
+      },
+      "id": "G6b",
+      "margin": 0.0722,
+      "margin_band": "aman",
+      "name": "Regresi lubang-hitam (dissolve)",
+      "notes": [
+        "Ambang absolut (bukan relatif): dissolve benar antara dua scene terang tidak pernah menghasilkan frame hampir-hitam."
+      ],
+      "status": "PASS",
+      "summary": "tidak ada frame hitam di jendela dissolve"
+    },
+    {
+      "checks": [
+        {
+          "name": "clip 200 (VOD 953.25)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": 6.03,
+          "vs_ref_r": 0.909,
+          "vs_vod_mean_diff": 8.27,
+          "vs_vod_r": 0.833
+        },
+        {
+          "name": "clip 500 (VOD 1005.56)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": 4.35,
+          "vs_ref_r": 0.809,
+          "vs_vod_mean_diff": 4.64,
+          "vs_vod_r": 0.956
+        },
+        {
+          "name": "clip 700 (VOD 1182.10)",
+          "ok": true,
+          "via": "langsung",
+          "vs_ref_mean_diff": 3.69,
+          "vs_ref_r": 0.932,
+          "vs_vod_mean_diff": 12.0,
+          "vs_vod_r": -0.029
+        }
+      ],
+      "elapsed_s": 0.5,
+      "evidence": {},
+      "id": "G7",
+      "margin": 0.3106,
+      "margin_band": "aman",
+      "name": "Frame identity",
+      "notes": [
+        "Probe HARUS menghindari area sticker/overlay, atau pakai F1-vs-referensi sebagai penengah (pelajaran §6.3 Fase 1: probe clip 700 tertutup 3 sticker)."
+      ],
+      "status": "PASS",
+      "summary": "3/3 probe lolos (max mean|diff| 12)"
+    },
+    {
+      "checks": [
+        {
+          "min": 0.05,
+          "name": "sticker (70,1060) pop 644",
+          "ok": true,
+          "red_frac": 0.148
+        },
+        {
+          "min": 0.05,
+          "name": "sticker (640,1080) pop 669",
+          "ok": true,
+          "red_frac": 0.148
+        },
+        {
+          "min": 0.05,
+          "name": "sticker (110,1330) pop 694",
+          "ok": true,
+          "red_frac": 0.149
+        },
+        {
+          "min": 0.05,
+          "name": "sticker (600,1380) pop 719",
+          "ok": true,
+          "red_frac": 0.148
+        },
+        {
+          "min": 0.05,
+          "name": "sticker (330,1620) pop 744",
+          "ok": true,
+          "red_frac": 0.149
+        },
+        {
+          "gold_frac": 0.29,
+          "min": 0.02,
+          "name": "cash-pop f470",
+          "ok": true
+        },
+        {
+          "green_frac": 0.247,
+          "min": 0.02,
+          "name": "badge f460",
+          "ok": true
+        },
+        {
+          "frames": [
+            566,
+            570
+          ],
+          "lift": 38.66,
+          "min": 2.0,
+          "name": "gold flash luma lift",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 0.4,
+      "evidence": {},
+      "id": "G8",
+      "margin": 1.9601,
+      "margin_band": "aman",
+      "name": "VFX presence",
+      "notes": [],
+      "status": "PASS",
+      "summary": "8/8 cek VFX lolos"
+    },
+    {
+      "checks": [
+        {
+          "full_luma": 70.0,
+          "gameplay_crop_luma": 50.2,
+          "name": "frame 200",
+          "ok": true
+        },
+        {
+          "full_luma": 42.7,
+          "gameplay_crop_luma": 18.1,
+          "name": "frame 437",
+          "ok": true
+        },
+        {
+          "full_luma": 47.7,
+          "gameplay_crop_luma": 16.8,
+          "name": "frame 460",
+          "ok": true
+        },
+        {
+          "full_luma": 49.6,
+          "gameplay_crop_luma": 19.3,
+          "name": "frame 470",
+          "ok": true
+        },
+        {
+          "full_luma": 55.4,
+          "gameplay_crop_luma": 21.8,
+          "name": "frame 500",
+          "ok": true
+        },
+        {
+          "full_luma": 40.9,
+          "gameplay_crop_luma": 16.3,
+          "name": "frame 517",
+          "ok": true
+        },
+        {
+          "full_luma": 41.2,
+          "gameplay_crop_luma": 17.3,
+          "name": "frame 527",
+          "ok": true
+        },
+        {
+          "full_luma": 45.7,
+          "gameplay_crop_luma": 20.4,
+          "name": "frame 568",
+          "ok": true
+        },
+        {
+          "full_luma": 48.5,
+          "gameplay_crop_luma": 22.7,
+          "name": "frame 600",
+          "ok": true
+        },
+        {
+          "full_luma": 56.7,
+          "gameplay_crop_luma": 37.1,
+          "name": "frame 650",
+          "ok": true
+        },
+        {
+          "full_luma": 59.6,
+          "gameplay_crop_luma": 75.7,
+          "name": "frame 750",
+          "ok": true
+        },
+        {
+          "full_luma": 91.6,
+          "gameplay_crop_luma": 84.7,
+          "name": "frame 800",
+          "ok": true
+        }
+      ],
+      "elapsed_s": 2.0,
+      "evidence": {
+        "contact_sheet": "work/parity/gates_nyolong_ws_m5a/frames/eye_contact_sheet.jpg",
+        "eye_check_human_required": true,
+        "frames": [
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0001.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0010.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0022.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0027.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0034.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0043.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0049.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0069.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0071.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0072.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0078.png",
+          "work/parity/gates_nyolong_ws_m5a/frames/all_0081.png"
+        ]
+      },
+      "id": "G9",
+      "margin": 1.0428,
+      "margin_band": "aman",
+      "name": "Eye-check (probe otomatis + daftar mata)",
+      "notes": [
+        "Probe angka TIDAK menggantikan mata: lubang hitam Fase 1 ketemu justru karena mata melihat f500 — probe ini hanya jaring pengaman pertama."
+      ],
+      "status": "PASS",
+      "summary": "12/12 frame lolos probe angka; mata manusia tetap wajib melihat contact sheet"
+    },
+    {
+      "checks": [
+        {
+          "expected": "TIDAK ADA",
+          "name": "frame 700",
+          "ok": true,
+          "outro_blue_frac": 0.0
+        },
+        {
+          "expected": "TIDAK ADA",
+          "name": "frame 770",
+          "ok": true,
+          "outro_blue_frac": 0.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 800",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 900",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        },
+        {
+          "expected": "ADA",
+          "name": "frame 1000",
+          "ok": true,
+          "outro_blue_frac": 1.0
+        }
+      ],
+      "elapsed_s": 0.2,
+      "evidence": {},
+      "id": "G10",
+      "margin": 1.0,
+      "margin_band": "aman",
+      "name": "Outro residue",
+      "notes": [
+        "Frame 780 TIDAK dicek — outro fade-in dari hitam (v5 f780 juga 0,000)."
+      ],
+      "status": "PASS",
+      "summary": "5/5 frame outro benar"
+    }
+  ],
+  "spec": "/home/hatch/workspace/motion-klip/super-engine-rust/fase5e/nyolong_5e.json",
+  "verdict": "PASS"
+}

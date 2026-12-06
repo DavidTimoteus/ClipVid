@@ -1,16 +1,31 @@
 //! G3 Loudnorm — mirror `loudnorm_gate.gate_loudnorm` (Python).
 //!
-//! Kriteria PASS (sama persis):
-//! - Integrated loudness ebur128: target ± tol spec.
-//! - True peak dari loudnorm single-pass `input_tp`: TP ≤ max_tp spec.
-//! loudnorm input_i hanya bukti silang (bukan penentu).
-//! Nol kode numerik — 100% ffmpeg (ebur128 + loudnorm), jadi angka
-//! IDENTIK by construction selama parse-nya sama.
+//! Kriteria PASS (sama persis — TIDAK dilonggarkan):
+//! - Integrated loudness: target ± tol spec.
+//! - True peak: TP ≤ max_tp spec.
+//!
+//! Minggu 5-A (roadmap §8.1): kedua angka kini diukur crate `ebur128`
+//! native (lihat `loudness.rs`), BUKAN filter ffmpeg `ebur128` /
+//! `loudnorm` single-pass. Parity terukur 7 Des 2026 pada 4 render
+//! (Nyolong/Nenek/Bugatti/Freestyle P-7): ΔLUFS ≤ 0,06 vs `loudnorm
+//! input_i`, ΔTP = 0,00 dB — ambang §8.1 (< 0,1 / < 0,1 dB) lolos
+//! untuk LUFS **dan** true peak, jadi FFmpeg tidak dipertahankan
+//! untuk TP. G3 kini memakai 1 invokasi ffmpeg (decode stereo untuk
+//! crate), bukan 2 (filter ebur128 + loudnorm).
+//!
+//! Nama cek dipertahankan (`"Integrated loudness (ebur128)"`,
+//! `"True peak (loudnorm input_tp)"`) karena `clipvid-cli/review.rs`
+//! membaca G3 lewat nama cek itu — nilainya kini dari crate native,
+//! sumbernya didokumentasikan di sini + di `loudness.rs`.
+//! Blok bukti-silang `loudnorm single-pass` dihapus bersama
+//! invokasinya; bukti silang yang menggantikannya adalah tes parity
+//! `loudness::tests::parity_vs_ffmpeg_loudnorm` + tabel di `loudness.rs`.
+//! LRA tetap informational (tanpa ambang, ok=None) — nilainya kini
+//! dari crate (sama dengan `loudnorm input_lra` pada 3 dari 4 klip;
+//! lihat `loudness.rs` untuk pengecualian Bugatti).
 
-use super::ffmpeg;
-use super::report::{
-    GateResult, check, margin_and, py_fmt2, py_float_str, py_round, rel_band, rel_le,
-};
+use super::loudness;
+use super::report::{GateResult, check, margin_and, py_float_str, py_fmt2, py_round, rel_band, rel_le};
 use super::spec::GatesSpec;
 use serde_json::json;
 
@@ -19,44 +34,26 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
         .loudnorm
         .as_ref()
         .ok_or("spec tidak punya field `loudnorm`")?;
-    let eb = ffmpeg::ebur128(&spec.render);
-    let lnm = ffmpeg::loudnorm_measure(&spec.render, -14.0, -1.0, 11.0);
+    let m = loudness::measure_native(&spec.render).map_err(|e| {
+        format!(
+            "pengukuran loudness native gagal untuk {}: {e}",
+            spec.render
+        )
+    })?;
+    let integ = m.integrated_lufs;
+    let tp = m.true_peak_dbtp;
+    let lra = m.lra_lu;
     let mut checks = vec![];
     let mut notes = vec![];
 
-    if eb.is_none() && lnm.is_none() {
-        return Ok(GateResult::new(
-            "G3",
-            "Loudnorm",
-            "FAIL",
-            "ebur128 + loudnorm gagal di-parse".to_string(),
-            json!({}),
-            vec![],
-            vec!["ffmpeg -af ebur128 / loudnorm tidak menghasilkan ringkasan.".to_string()],
-        )
-        .with_band("kritis"));
-    }
-
-    let integ = eb
-        .as_ref()
-        .and_then(|e| e.get("integrated"))
-        .and_then(|v| v.as_f64());
-    let lra = eb
-        .as_ref()
-        .and_then(|e| e.get("lra"))
-        .and_then(|v| v.as_f64());
-    let tp = lnm
-        .as_ref()
-        .and_then(|l| l.get("input_tp"))
-        .and_then(|v| v.as_f64());
-    let ok_i = integ.map(|v| (v - ln.target_lufs).abs() <= ln.tol).unwrap_or(false);
-    let ok_tp = tp.map(|v| v <= ln.max_tp).unwrap_or(false);
+    let ok_i = (integ - ln.target_lufs).abs() <= ln.tol;
+    let ok_tp = tp <= ln.max_tp;
 
     checks.push(check(
         "Integrated loudness (ebur128)",
         Some(ok_i),
         vec![
-            ("value_lufs", integ.map(serde_json::Value::from).unwrap_or(json!(null))),
+            ("value_lufs", json!(py_round(integ, 2))),
             ("target", json!(ln.target_lufs)),
             ("tol", json!(ln.tol)),
         ],
@@ -65,87 +62,59 @@ pub fn gate_loudnorm(spec: &GatesSpec) -> Result<GateResult, String> {
         "True peak (loudnorm input_tp)",
         Some(ok_tp),
         vec![
-            ("value_dbtp", tp.map(serde_json::Value::from).unwrap_or(json!(null))),
+            ("value_dbtp", json!(py_round(tp, 2))),
             ("max", json!(ln.max_tp)),
         ],
     ));
-    if let Some(l) = lra {
-        checks.push(check(
-            "Loudness range (ebur128)",
-            None,
-            vec![("value_lu", json!(py_round(l, 2)))],
-        ));
-    }
-    if let Some(l) = &lnm {
-        checks.push(check(
-            "loudnorm single-pass (bukti silang)",
-            None,
-            vec![
-                ("input_i", l["input_i"].clone()),
-                ("input_tp", l["input_tp"].clone()),
-                ("input_lra", l["input_lra"].clone()),
-                ("target_offset", l["target_offset"].clone()),
-            ],
-        ));
-        if let (Some(ii), Some(ig)) = (
-            l.get("input_i").and_then(|v| v.as_f64()),
-            integ,
-        ) {
-            if (ii - ig).abs() > 0.5 {
-                notes.push(format!(
-                    "PERHATIAN: loudnorm input_i {} berbeda {} LU dari ebur128 {} — seperti outlier Fase 0; yang menentukan tetap ebur128.",
-                    py_float_str(ii),
-                    py_fmt2((ii - ig).abs()),
-                    py_float_str(ig)
-                ));
-            }
-        }
-    }
+    checks.push(check(
+        "Loudness range (ebur128)",
+        None,
+        vec![("value_lu", json!(py_round(lra, 2)))],
+    ));
+    notes.push(
+        "LUFS + true peak diukur crate ebur128 native (roadmap §8.1) — parity vs ffmpeg loudnorm: ΔLUFS ≤ 0,06, ΔTP 0,00 dB (4 render, 7 Des 2026)."
+            .to_string(),
+    );
     notes.push(
         "Kalibrasi master gain fframes tidak 1:1 (limiter -1 dBFS memangkas ~1,9 dB di gain 0) — selisih 0,3 LU dari target masih di dalam toleransi, tidak dikejar."
             .to_string(),
     );
     let ok = ok_i && ok_tp;
     // Margin (audit §7.2): min atas dua cek penentu — loudness dalam
-    // pita target ± tol, dan true peak ≤ max. Bila parse gagal (None),
-    // margin ikut None dan band kritis (gerbang sudah FAIL).
-    let margin = match (integ, tp) {
-        (Some(v), Some(t)) => Some(margin_and(
-            rel_band(v, ln.target_lufs, ln.tol),
-            rel_le(t, ln.max_tp),
-        )),
-        _ => None,
-    };
-    let margin_band = if margin.is_none() {
-        Some("kritis".to_string())
-    } else {
-        None
-    };
+    // pita target ± tol, dan true peak ≤ max.
+    let margin = margin_and(
+        rel_band(integ, ln.target_lufs, ln.tol),
+        rel_le(tp, ln.max_tp),
+    );
     // Summary Python: f"ebur128 {integ} LUFS, TP {tp} dBTP (target ...)"
-    // — None dicetak "None" bila parse gagal.
-    let integ_s = integ.map(py_float_str).unwrap_or_else(|| "None".to_string());
-    let tp_s = tp.map(py_float_str).unwrap_or_else(|| "None".to_string());
+    // — nilai native dibulatkan 2 desimal (seperti cetakan lama yang
+    // berasal dari parse 0,1/2-desimal ffmpeg); tanpa ini summary
+    // mencetak float penuh (-14.3356907...).
     let summary = format!(
-        "ebur128 {integ_s} LUFS, TP {tp_s} dBTP (target {} ±{}, TP ≤ {})",
+        "ebur128 {} LUFS, TP {} dBTP (target {} ±{}, TP ≤ {})",
+        py_fmt2(integ),
+        py_fmt2(tp),
         py_float_str(ln.target_lufs),
         py_float_str(ln.tol),
         py_float_str(ln.max_tp)
     );
-    let mut result = GateResult::new(
+    let result = GateResult::new(
         "G3",
         "Loudnorm",
         if ok { "PASS" } else { "FAIL" },
         summary,
         json!({
-            "ebur128": eb.unwrap_or(json!(null)),
-            "loudnorm_single_pass": lnm.unwrap_or(json!(null)),
+            "ebur128": {
+                "integrated": py_round(integ, 2),
+                "true_peak": py_round(tp, 2),
+                "lra": py_round(lra, 2),
+                "source": "ebur128-native-0.1.11",
+            },
+            "loudnorm_single_pass": json!(null),
         }),
         checks,
         notes,
     )
-    .with_margin(margin);
-    if let Some(b) = margin_band {
-        result = result.with_band(&b);
-    }
+    .with_margin(Some(margin));
     Ok(result)
 }

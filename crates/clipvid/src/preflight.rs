@@ -66,6 +66,45 @@ pub fn would_refuse(duration_secs: f64, mem_available_mb: f64) -> bool {
     estimate_mb(duration_secs) > mem_available_mb
 }
 
+/// Estimasi kebutuhan RAM (MB) bila audio yang di-decode HANYA jendela
+/// sepanjang `audio_span_secs` (window mode §8.3) — bukan seluruh VOD.
+/// Rumus sama (23 MB/menit + 1,5 GB dasar); yang berubah hanya durasi
+/// audionya: span jendela voice, bukan durasi VOD.
+pub fn estimate_mb_for_window(audio_span_secs: f64) -> f64 {
+    audio_span_secs / 60.0 * MB_PER_VOD_MINUTE + BASE_MB
+}
+
+/// Preflight RAM dengan audio window decode (§8.3): kebutuhan dihitung
+/// dari span jendela audio (`audio_span_secs`, detik), bukan durasi
+/// VOD penuh. `vod_path` hanya dipakai untuk pesan (durasi penuh
+/// ditampilkan sebagai konteks bila terukur). Dipakai `run_cli` bila
+/// window mode aktif; bila tidak, pakai [`check_ram_preflight`].
+pub fn check_ram_preflight_window(vod_path: &Path, audio_span_secs: f64) -> Result<(), String> {
+    let Some(available) = mem_available_mb() else {
+        eprintln!(
+            "warning: preflight RAM dilewati — /proc/meminfo tidak ada (bukan Linux); render lanjut tanpa penolakan dini"
+        );
+        return Ok(());
+    };
+    let need = estimate_mb_for_window(audio_span_secs);
+    if need <= available {
+        return Ok(());
+    }
+    let dur = media_duration_secs(vod_path);
+    let dur_s = match dur {
+        Some(d) => format!("{d:.1} detik"),
+        None => "tidak terukur".to_string(),
+    };
+    Err(format!(
+        "RAM tidak cukup untuk render ini: VOD {dur_s} → jendela audio {audio_span_secs:.1} detik → estimasi {need:.0} MB (rumus: {span:.1} mnt × 23 MB + 1,5 GB), MemAvailable {avail:.0} MB.\n\
+         Render ditolak SEBELUM decode supaya tidak mati OOM di tengah jalan.\n\
+         Workaround: potong VOD ke jendela yang dibutuhkan saja (metode Moni: download jendela penuh TANPA -ss, mux -c copy jadi 1 file), lalu build ulang dengan VOD yang lebih pendek.",
+        need = need,
+        span = audio_span_secs / 60.0,
+        avail = available
+    ))
+}
+
 /// Preflight RAM sebelum render. Mengembalikan Err (pesan untuk pengguna)
 /// bila estimasi kebutuhan melebihi MemAvailable — pemanggil harus
 /// membatalkan render. Ok(()) bila aman ATAU bila tidak bisa diukur
@@ -93,7 +132,7 @@ pub fn check_ram_preflight(vod_path: &Path) -> Result<(), String> {
         "RAM tidak cukup untuk render ini: VOD {durasi:.1} detik ({minutes:.1} menit) → estimasi {need:.0} MB (rumus: {minutes:.1} mnt × 23 MB + 1,5 GB), MemAvailable {avail:.0} MB.\n\
          Render ditolak SEBELUM decode supaya tidak mati OOM di tengah jalan.\n\
          Workaround: potong VOD ke jendela yang dibutuhkan saja (metode Moni: download jendela penuh TANPA -ss, mux -c copy jadi 1 file), lalu build ulang dengan VOD yang lebih pendek.\n\
-         (Jangka panjang, roadmap §8.3: ekstrak jendela audio ke WAV sementara / decode Symphonia — belum tersedia.)",
+         (Window mode roadmap §8.3 — ekstrak jendela audio ke WAV sementara — SUDAH tersedia di voice_window.rs; penolakan ini berarti window mode tidak aktif (fallback) atau span jendela sendiri masih terlalu besar.)",
         durasi = duration,
         need = need,
         minutes = minutes,
@@ -111,6 +150,17 @@ mod tests {
         assert!((estimate_mb(120.0 * 60.0) - 4296.0).abs() < f64::EPSILON);
         // VOD 24,3 dtk (Nenek) → 0,405×23 + 1536 ≈ 1545 MB — jauh di bawah RAM VM.
         assert!((estimate_mb(24.3) - 1545.3).abs() < 0.1);
+    }
+
+    #[test]
+    fn window_estimate_uses_span_not_vod_duration() {
+        // Nyolong: union voice 233,4133 dtk → 233,4133/60×23 + 1536.
+        let need = estimate_mb_for_window(233.4133);
+        assert!((need - 1625.48).abs() < 0.1, "need {need}");
+        // vs jalur lama (VOD 110 mnt = 6597 dtk → 4065 MB).
+        assert!(need < estimate_mb(6597.0));
+        // Nenek: span 20,8 dtk (20,3 + pad 0,5) → ~1544 MB.
+        assert!((estimate_mb_for_window(20.8) - 1543.97).abs() < 0.1);
     }
 
     #[test]

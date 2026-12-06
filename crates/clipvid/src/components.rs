@@ -519,7 +519,12 @@ pub struct SegmentScene<'a> {
     scene_global_start: f64,
     voice_window: (f64, f64),
     vod_window_start: f64,
-    vod_file: &'a str,
+    /// File audio voice (roadmap §8.3, window mode): basename di media
+    /// dir — default = file VOD (jalur lama). Bila window mode aktif,
+    /// ini `clipvid-voice-window.wav` dan offset di-rebase terhadap
+    /// `voice_base` (detik VOD pada sampel 0 file voice).
+    voice_file: &'a str,
+    voice_base: f64,
     /// Cue VTT (dari captions file) — voice chunks untuk ducking dinamis.
     cues: &'a [Cue],
     gameplay_display: [f64; 4],
@@ -528,6 +533,15 @@ pub struct SegmentScene<'a> {
 }
 
 impl<'a> SegmentScene<'a> {
+    /// Aktifkan window mode (§8.3): voice track dibaca dari `file`
+    /// (basename di media dir), offset di-rebase terhadap `base_vod`
+    /// (detik VOD pada sampel 0 file). Dipanggil `ClipVideo` dari
+    /// `run_cli` setelah WAV jendela dipotong.
+    pub fn set_voice_source(&mut self, file: &'a str, base_vod: f64) {
+        self.voice_file = file;
+        self.voice_base = base_vod;
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         spec: &'a SegmentSpec,
@@ -556,7 +570,8 @@ impl<'a> SegmentScene<'a> {
             scene_global_start,
             voice_window: (spec.voice_window[0], spec.voice_window[1]),
             vod_window_start: spec.vod_window_start,
-            vod_file,
+            voice_file: vod_file,
+            voice_base: 0.0,
             cues,
             gameplay_display,
             facecam_display,
@@ -600,9 +615,14 @@ impl Scene for SegmentScene<'_> {
         for (i, (ls, le, off)) in parts.iter().enumerate() {
             let fi = if i == 0 { 0.05 } else { 0.005 };
             let fo = if i == n - 1 { 0.0833 } else { 0.005 };
+            // Rebase offset ke file voice (§8.3): dihitung f64 lalu
+            // sekali cast ke f32 (presisi jalur lama: offset fframes
+            // memang f32; selisih pembulatan ≤ 1 sampel — dalam
+            // kriteria §8.3). Jalur lama: voice_base = 0.0, no-op.
+            let off = (*off as f64 - self.voice_base) as f32;
             tracks.push(
-                AudioTrack::new(self.vod_file, Second(*ls)..Second(*le))
-                    .offset(*off)
+                AudioTrack::new(self.voice_file, Second(*ls)..Second(*le))
+                    .offset(off)
                     .fade_in(fi)
                     .fade_out(fo)
                     .voice(),
@@ -619,9 +639,10 @@ impl Scene for SegmentScene<'_> {
             }
             let gap_global = self.scene_global_start + gap_s as f64;
             let vod_off = (self.vod_window_start + (gap_global - self.voice_window.0)) as f32;
+            let off = (vod_off as f64 - self.voice_base) as f32;
             tracks.push(
-                AudioTrack::new(self.vod_file, Second(gap_s)..Second(gap_e))
-                    .offset(vod_off)
+                AudioTrack::new(self.voice_file, Second(gap_s)..Second(gap_e))
+                    .offset(off)
                     .fade_in(0.005)
                     .fade_out(0.005),
             );
@@ -736,6 +757,10 @@ pub struct OutroScene<'a> {
     clip: Clip<'a>,
     frames: usize,
     audio_range: [f64; 2],
+    /// File audio outro (§8.3 window mode): default = file clip.
+    /// Bila window mode aktif, ini `clipvid-outro-audio.wav`
+    /// (potongan [range.0, range.1] dari file outro).
+    audio_file: &'a str,
 }
 
 impl<'a> OutroScene<'a> {
@@ -744,7 +769,13 @@ impl<'a> OutroScene<'a> {
             clip: Clip::new(file, range[0]..range[1]),
             frames,
             audio_range: range,
+            audio_file: file,
         }
+    }
+
+    /// Aktifkan window mode (§8.3) untuk audio outro.
+    pub fn set_audio_source(&mut self, file: &'a str) {
+        self.audio_file = file;
     }
 }
 
@@ -755,9 +786,12 @@ impl Scene for OutroScene<'_> {
 
     fn audio(&self) -> AudioMap<'_> {
         // Audio outro = file outro pada range yang sama dengan Clip-nya
-        // (Fase 1: outro_1080p60.mp4 0..4 dtk).
+        // (Fase 1: outro_1080p60.mp4 0..4 dtk). Window mode (§8.3):
+        // audio_file = WAV potongan [range.0, range.1] — track yang
+        // sama persis, hanya sumbernya yang sudah dipotong (file WAV
+        // dimulai di range.0, offset file 0 = konten yang sama).
         AudioMap::from([AudioTrack::new(
-            self.clip.video,
+            self.audio_file,
             Second(self.audio_range[0] as f32)..Second(self.audio_range[1] as f32),
         )])
     }

@@ -7,6 +7,7 @@
 
 pub mod components;
 pub mod preflight;
+pub mod voice_window;
 // Spec tinggal di crate `clipvid-spec` (tanpa dependensi fframes — kunci
 // CI gratis); di-re-export di sini supaya `crate::spec::…` di components.rs
 // tetap jalan tanpa ubah kode render.
@@ -23,7 +24,8 @@ use fframes::cli::clap;
 use fframes::pix_fmt::YuvMatrix;
 use fframes::{
     AudioMap, AudioMixOptions, AudioTimestamp::*, AudioTrack, Ducking, Duration, EncoderOptions,
-    FFramesContext, Frame, RenderOptions, Scene, Scenes, Svgr, Video, cli, svgr,
+    FFramesContext, Frame, MediaProcessingOptions, RenderOptions, Scene, Scenes, Svgr, Video, cli,
+    svgr,
 };
 use spec::{ClipSpec, Cue};
 
@@ -80,6 +82,21 @@ impl<'a> ClipVideo<'a> {
             captions: build_captions(&spec.captions),
             grades,
         })
+    }
+
+    /// Aktifkan audio window decode (§8.3) untuk semua segmen:
+    /// voice track dibaca dari `file` (basename di media dir),
+    /// offset di-rebase terhadap `base_vod` (detik VOD pada sampel 0
+    /// file). Dipanggil `run_cli` setelah WAV jendela dipotong.
+    pub fn set_voice_source(&mut self, file: &'a str, base_vod: f64) {
+        for seg in self.segments.iter_mut() {
+            seg.set_voice_source(file, base_vod);
+        }
+    }
+
+    /// Aktifkan audio window decode (§8.3) untuk outro.
+    pub fn set_outro_audio_source(&mut self, file: &'a str) {
+        self.outro.set_audio_source(file);
     }
 
     /// Opasitas gold flash di frame global g (0 bila tidak ada flash di spec).
@@ -317,9 +334,56 @@ pub fn run_cli() -> std::process::ExitCode {
         }
         return ExitCode::FAILURE;
     }
+    // Audio window decode (§8.3, Minggu 5-A): potong jendela audio
+    // VOD + outro ke WAV sementara SEBELUM media dibaca, supaya
+    // fframes tidak men-decode SELURUH audio VOD. Gagal potong →
+    // fallback jalur lama (warning) — render tidak boleh mati hanya
+    // karena optimasi ini gagal. Env CLIPVID_NO_VOICE_WINDOW=1
+    // mematikan window mode sepenuhnya (escape hatch / pengujian A-B).
+    let window_disabled = std::env::var("CLIPVID_NO_VOICE_WINDOW")
+        .map(|v| v == "1")
+        .unwrap_or(false);
+    let union = voice_window::voice_window_union(&spec);
+    let mut window: Option<(String, f64, String)> = None;
+    let mut window_span_secs = 0.0;
+    if !window_disabled && let Some((us, ue)) = union {
+        match voice_window::prepare_window_audio(&spec, &media_dir) {
+            Ok((vf, base, of)) => {
+                window_span_secs = ue - base;
+                eprintln!(
+                    "info: audio window mode aktif — voice VOD [{us:.2}, {ue:.2}] dtk → {vf} (base {base:.3}), outro → {of}"
+                );
+                window = Some((vf, base, of));
+            }
+            Err(e) => {
+                eprintln!(
+                    "warning: audio window mode gagal ({e}) — fallback ke decode audio VOD penuh (jalur lama)"
+                );
+            }
+        }
+    }
+    // Guard: hapus WAV jendela saat run_cli selesai — di SEMUA jalur
+    // keluar (termasuk early return error + panic unwind).
+    struct WindowCleanup<'a> {
+        dir: &'a Path,
+        active: bool,
+    }
+    impl Drop for WindowCleanup<'_> {
+        fn drop(&mut self) {
+            if self.active {
+                voice_window::cleanup_window_audio(self.dir);
+            }
+        }
+    }
+    let _window_cleanup = WindowCleanup {
+        dir: &media_dir,
+        active: window.is_some(),
+    };
     // P-7 preflight RAM (§9.6): hanya untuk render (default maupun
     // eksplisit) — perintah lain (frame/strip/inspect/timeline/audio)
     // tidak decode seluruh audio VOD. Ditolak SEBELUM decode apa pun.
+    // Window mode aktif → kebutuhan dihitung dari span jendela, bukan
+    // durasi VOD penuh (§8.3).
     let raw_args: Vec<String> = std::env::args().collect();
     let subcommand = raw_args.iter().find(|a| {
         matches!(
@@ -330,7 +394,12 @@ pub fn run_cli() -> std::process::ExitCode {
     });
     let is_render = subcommand.map(|s| s.as_str()).unwrap_or("render") == "render";
     if is_render {
-        if let Err(e) = preflight::check_ram_preflight(&media_dir.join(&spec.vod)) {
+        let vod_path = media_dir.join(&spec.vod);
+        let pre = match &window {
+            Some(_) => preflight::check_ram_preflight_window(&vod_path, window_span_secs),
+            None => preflight::check_ram_preflight(&vod_path),
+        };
+        if let Err(e) = pre {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;
         }
@@ -351,14 +420,22 @@ pub fn run_cli() -> std::process::ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let media = match folder.process_media_source() {
+    // Window mode aktif → audio video TIDAK di-decode (voice +
+    // outro sudah dipotong ke WAV); jalur lama → default fframes
+    // (decode_video_audio: true).
+    let media = match match &window {
+        Some(_) => folder.process_media_source_with_options(MediaProcessingOptions {
+            decode_video_audio: false,
+        }),
+        None => folder.process_media_source(),
+    } {
         Ok(m) => m,
         Err(e) => {
             eprintln!("error: process media: {e}");
             return ExitCode::FAILURE;
         }
     };
-    let video = match ClipVideo::from_spec(&spec, &cues) {
+    let mut video = match ClipVideo::from_spec(&spec, &cues) {
         Ok(v) => v,
         Err(errs) => {
             for e in errs {
@@ -367,6 +444,12 @@ pub fn run_cli() -> std::process::ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    // Arahkan voice + outro ke WAV jendela (bila window mode aktif).
+    // String nama file hidup di scope run_cli — video meminjamnya.
+    if let Some((voice_file, base, outro_file)) = &window {
+        video.set_voice_source(voice_file, *base);
+        video.set_outro_audio_source(outro_file);
+    }
     cli::new(
         &video,
         RenderOptions {

@@ -677,7 +677,7 @@ fn run_gates_hybrid(
             native_by_id.insert(r.id.clone(), r.to_json());
         }
         println!(
-            "[clip gates] native: {} invokasi ffmpeg (ekstraksi gabungan {} frame unik + blackdetect/ebur128/loudnorm + decode audio {} file unik, cache band/env/decomp hit {:?}) dalam {:.1} dtk",
+            "[clip gates] native: {} invokasi ffmpeg (ekstraksi gabungan {} frame unik + blackdetect/decode-stereo-G3-ebur128-native + decode audio {} file unik, cache band/env/decomp hit {:?}) dalam {:.1} dtk",
             run.ffmpeg_invocations,
             run.frames_extracted,
             run.audio_files_decoded,

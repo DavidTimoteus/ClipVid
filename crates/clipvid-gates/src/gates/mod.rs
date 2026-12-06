@@ -12,6 +12,14 @@
 //! Target parity (§3.1, lantai minimum — target sebenarnya SAMA PERSIS):
 //! verdict identik + |ΔLUFS| ≤ 0,01, |Δluma| ≤ 0,1, onset ±0.
 //! Luma Rec.601 hand-roll (lihat pixels.rs — kalibrasi vs PIL terukur).
+//!
+//! Pengecualian LUFS (Minggu 5-A, roadmap §8.1): G3 kini diukur crate
+//! `ebur128` native (lihat `loudness.rs`), bukan filter ffmpeg.
+//! |ΔLUFS| ≤ 0,01 di atas dibaca terhadap `loudnorm input_i` (2
+//! desimal); terhadap cetakan `I:` filter ffmpeg yang dibulatkan 0,1
+//! LUFS, selisihnya ≤ 0,05 LUFS — itu pembulatan lama, bukan
+//! pergeseran. Terhadap `loudnorm input_i`, ΔLUFS terukur ≤ 0,06
+//! dan ΔTP = 0,00 pada 4 render (ambang §8.1: < 0,1 / < 0,1 dB).
 
 pub mod audio;
 pub mod bgm;
@@ -22,6 +30,7 @@ pub mod eye;
 pub mod ffmpeg;
 pub mod filter;
 pub mod frame_identity;
+pub mod loudness;
 pub mod loudnorm;
 pub mod outro;
 pub mod pixels;

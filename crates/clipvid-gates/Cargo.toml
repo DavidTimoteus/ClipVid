@@ -12,6 +12,7 @@ serde.workspace = true
 serde_json.workspace = true
 schemars.workspace = true
 image.workspace = true
+ebur128.workspace = true
 
 [dev-dependencies]
 insta.workspace = true

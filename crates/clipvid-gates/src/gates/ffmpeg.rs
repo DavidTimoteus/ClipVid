@@ -49,8 +49,43 @@ pub fn decode_audio(path: &str) -> Result<Vec<f32>, String> {
         ));
     }
     let mut v = Vec::with_capacity(bytes.len() / 4);
-    for chunk in bytes.chunks_exact(4) {
-        v.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+    for chunk in bytes.as_chunks::<4>().0 {
+        v.push(f32::from_le_bytes(*chunk));
+    }
+    Ok(v)
+}
+
+/// Decode audio jadi stereo interleaved float32 @48 kHz — dipakai
+/// pengukuran loudness native (`gates::loudness`): crate `ebur128`
+/// butuh semua channel (bobot BS.1770 per channel); downmix mono
+/// `decode_audio` di atas TIDAK valid untuk LUFS. Invokasi sama
+/// persis polanya, hanya `-ac 2`. Render ClipVid selalu 48 kHz
+/// (EncoderOptions sample_rate 48000) jadi resample praktis no-op;
+/// bila sumber 44,1 kHz, swresample ffmpeg yang mengonversi (bukan
+/// resampling buatan — lihat roadmap §8.4, rubato tidak diperlukan).
+pub fn decode_audio_stereo(path: &str) -> Result<Vec<f32>, String> {
+    let out = Command::new("ffmpeg")
+        .args([
+            "-v", "error", "-i", path, "-ac", "2", "-ar", "48000", "-f", "f32le", "-",
+        ])
+        .output()
+        .map_err(|e| format!("gagal menjalankan ffmpeg decode_audio_stereo: {e}"))?;
+    if !out.status.success() {
+        return Err(format!(
+            "ffmpeg decode_audio_stereo gagal untuk {path}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        ));
+    }
+    let bytes = out.stdout;
+    if bytes.len() % 4 != 0 {
+        return Err(format!(
+            "decode_audio_stereo {path}: panjang byte {} bukan kelipatan 4",
+            bytes.len()
+        ));
+    }
+    let mut v = Vec::with_capacity(bytes.len() / 4);
+    for chunk in bytes.as_chunks::<4>().0 {
+        v.push(f32::from_le_bytes(*chunk));
     }
     Ok(v)
 }

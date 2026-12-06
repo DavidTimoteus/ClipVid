@@ -54,6 +54,11 @@ serde_json = "1"
 schemars = { version = "=1.2.3" }
 insta = { version = "1", features = ["json"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+# ebur128 native Rust (roadmap §8.1, Minggu 5-A): LUFS + true peak G3
+# tanpa ffmpeg loudnorm. MIT (sudah di allowlist deny.toml). 0.1.11
+# terukur parity vs ffmpeg loudnorm 7 Des 2026 (ΔLUFS ≤ 0,06, ΔTP 0,00
+# pada Nyolong/Nenek/Bugatti/Freestyle — lihat gates/loudness.rs).
+ebur128 = { version = "0.1" }
 
 [patch.crates-io]
 ffmpeg-sys-fframes = { git = "https://github.com/DavidTimoteus/rust-ffmpeg-sys", rev = "d4ca8b80b4d61eaae879f57316bca300e0b9d479" }
