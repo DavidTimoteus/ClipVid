@@ -833,8 +833,15 @@ pub fn sticker_svg<'a>(style: &'a StickerStyle, s: &'a StickerSpec, g: usize) ->
         x + style.text_offset[0],
         y + style.text_offset[1],
     );
+    // §8.6: isi di dalam `isolation="isolate"` TIDAK berubah antar
+    // frame (semua angka dari spec; animasi hanya di wrapper luar
+    // `opacity`/`transform`) — SvgrCache memakai ulang raster-nya
+    // antar frame (subpixmap LRU, content hash) alih-alih me-raster
+    // ulang teks + rect tiap frame. Isolasi tidak mengubah gambar:
+    // grup tanpa filter/mask di-composite SourceOver 1:1.
     svgr!(
         <g opacity={op} transform={tf}>
+            <g isolation="isolate">
             <rect x={x + style.shadow_offset[0]} y={y + style.shadow_offset[1]}
                 width={style.w} height={style.h} rx={style.corner_radius}
                 fill="#000000" fill-opacity={style.shadow_opacity} />
@@ -845,6 +852,7 @@ pub fn sticker_svg<'a>(style: &'a StickerStyle, s: &'a StickerSpec, g: usize) ->
                 <text x="0" y="0" font-family="Kanit" font-weight="900" font-size={style.font_size} fill={style.text_color.as_str()}>
                     {s.text.as_str()}
                 </text>
+            </g>
             </g>
         </g>
     )
@@ -866,8 +874,11 @@ pub fn badge_svg<'a>(b: &'a BadgeSpec, g: usize) -> Svgr<'a> {
     }
     let tf = around(cx, cy, scale, b.rot_deg);
     let (tx, ty) = (b.x + b.text_offset[0], b.y + b.text_offset[1]);
+    // §8.6: lihat `sticker_svg` — isi statis di-isolasi supaya
+    // raster-nya dipakai ulang antar frame.
     svgr!(
         <g opacity={op} transform={tf}>
+            <g isolation="isolate">
             <rect x={b.x} y={b.y} width={b.w} height={b.h}
                 rx={b.corner_radius} fill={b.bg_color.as_str()} fill-opacity={b.bg_opacity}
                 stroke={b.border_color.as_str()} stroke-width={b.border_width} />
@@ -875,6 +886,7 @@ pub fn badge_svg<'a>(b: &'a BadgeSpec, g: usize) -> Svgr<'a> {
                 <text x="0" y="0" font-family="Kanit" font-weight="900" font-size={b.font_size} fill={b.text_color.as_str()}>
                     {b.text.as_str()}
                 </text>
+            </g>
             </g>
         </g>
     )
@@ -900,14 +912,18 @@ pub fn cash_pop_svg<'a>(c: &'a CashPopSpec, g: usize) -> Svgr<'a> {
             .clamp(0.0, 1.0);
     }
     let tf = around(cx, cy, scale, 0.0);
+    // §8.6: lihat `sticker_svg` — isi statis di-isolasi supaya
+    // raster-nya dipakai ulang antar frame.
     svgr!(
         <g opacity={op} transform={tf}>
+            <g isolation="isolate">
             <g transform={Transform { translate_x: c.text_pos[0], translate_y: c.text_pos[1], skew_x: c.skew_deg, ..Default::default() }}>
                 <text x="0" y="0" text-anchor="middle" font-family="Kanit" font-weight="900"
                     font-size={c.font_size} fill={c.fill.as_str()} stroke={c.stroke.as_str()} stroke-width={c.stroke_width}
                     paint-order="stroke">
                     {c.text.as_str()}
                 </text>
+            </g>
             </g>
         </g>
     )
