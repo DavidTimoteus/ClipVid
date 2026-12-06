@@ -22,3 +22,6 @@ clipvid-gates = { path = "../clipvid-gates" }
 clipvid-spec = { path = "../clipvid-spec" }
 serde.workspace = true
 serde_json.workspace = true
+
+[dev-dependencies]
+insta.workspace = true

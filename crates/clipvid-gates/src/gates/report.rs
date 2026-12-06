@@ -5,7 +5,8 @@
 //! (+ `elapsed_s` diisi runner); tiap check = {name, ok, + angka}.
 //! Field `ok` boleh null (cek informatif) — karena itu `Option<bool>`.
 
-use serde::Serialize;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
 /// Satu cek di dalam gerbang: nama + ok + angka-angka (apa saja).
@@ -28,7 +29,7 @@ pub fn check(name: &str, ok: Option<bool>, extra: Vec<(&str, Value)>) -> Value {
 }
 
 /// Hasil satu gerbang — mirror dict yang dikembalikan tiap `gate_*` Python.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct GateResult {
     pub id: String,
     pub name: String,
@@ -52,6 +53,24 @@ pub struct GateResult {
     /// "kritis" (<2%). None bila tidak ada pengukuran (lihat `margin`).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub margin_band: Option<String>,
+}
+
+/// Laporan lengkap `gates_report.json` (satu run `clip gates`).
+/// `results` berurutan ALL_GATES; `verdict` = "PASS" bila semua PASS.
+/// Field `schema` versi TIDAK ada di laporan ini — versioning skema hanya
+/// untuk spec INPUT (clip/gates/thumbnail); laporan output berversi lewat
+/// `clip` + `git_rev` di run report (lihat `schemas/README.md`).
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+pub struct GatesReport {
+    pub clip: String,
+    pub spec: String,
+    pub render: String,
+    pub render_md5: String,
+    pub verdict: String,
+    pub gates_pass: usize,
+    pub gates_total: usize,
+    pub elapsed_s: f64,
+    pub results: Vec<GateResult>,
 }
 
 impl GateResult {

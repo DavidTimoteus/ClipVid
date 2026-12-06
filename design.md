@@ -7,7 +7,7 @@
   gaya v5 disetujui apa adanya; mode Highlight TIDAK dipilih.
   Bagian bertanda **FINAL (Fase 0–5c)** sudah terukur; **TBD** yang tersisa
   belum diputuskan.
-- **Dokumen pendamping:** `PRD.md` (persyaratan), `RENCANA.md` (roadmap + gerbang).
+- **Dokumen pendamping:** `PRD.md` (persyaratan), `docs/roadmap.md` (roadmap + status fase terkini).
 - **Basis yang diverifikasi:** fframes v1.4.2 (`skills/fframes-video` +
   `references/api.md`, `audio.md`, `captions.md` di `~/workspace/fframes-analysis/`),
   audit HyperFrames Fase 1, dan aturan Motion Klip yang sudah tervalidasi.
@@ -17,7 +17,7 @@
 Satu klip mengalir lewat satu jalur — tidak ada skrip ffmpeg lepas di tengah:
 
 ```
-RENCANA.md (bahasa manusia)
+docs/roadmap.md (bahasa manusia)
     │  generator (Fase 3) / tulis tangan (Fase 1)
     ▼
 clip.spec (Rust struct / JSON tervalidasi) ──► media/ (VOD 1 file, VTT, SFX, BGM, font)
@@ -48,18 +48,26 @@ final.mp4 (1080×1920 60fps) + run report JSON
 └─────────────────────────────────────────────────────────────┘
     │  lolos → preview 480p → Boss
     ▼
-(luar engine) thumbnail set → Drive (HANYA simpan) → upload YT
+┌─────────────────────────────────────────────────────────────┐
+│ Thumbnail (DI DALAM engine, `clip thumbnail`)               │
+│  u2net cutout → Real-ESRGAN x2 → GFPGAN → compositing       │
+│  (FINAL Fase 5c, 5 Des 2026: PSNR 54–55 dB, SSIM 0,999+,     │
+│   audit 22/22; uji buta Boss "Setara, GO 5c")               │
+└─────────────────────────────────────────────────────────────┘
+    │  thumbnail set terverifikasi
+    ▼
+(luar engine) Drive (HANYA simpan) → upload YT
 ```
 
 Prinsip: **engine hanya menerima file tunggal + spec, dan mengeluarkan file final
-+ laporan gerbang.** Semua yang di luar itu (download, thumbnail, Drive, upload)
-tetap di luar — lihat PRD §4.
++ laporan gerbang + thumbnail set.** Semua yang di luar itu (download, Drive,
+upload) tetap di luar — thumbnail sudah DI DALAM engine sejak Fase 5c — lihat PRD §4.
 
-## 2. Layout repo (target akhir)
+## 2. Layout repo (target akhir — `crates/` ✅ sudah diterapkan 6 Des 2026, sisanya masih target)
 
 ```
 ClipVid/                          # rename dari hyperframes-motion-klip
-├── PRD.md  design.md  RENCANA.md # dokumen ini (hidup di repo, bukan cuma lokal)
+├── PRD.md  design.md  docs/roadmap.md # dokumen ini (hidup di repo, bukan cuma lokal)
 ├── Cargo.toml                    # workspace
 ├── Cargo.lock
 ├── fase0-trial/                  # trial fframes (SELESAI, GO 3,32x)
@@ -77,16 +85,17 @@ ClipVid/                          # rename dari hyperframes-motion-klip
 │   └── fixtures/                 # fixture negatif (lubang-hitam sintetis)
 ├── scripts/
 │   └── ensure-libx264.sh         # runbook: pulihkan symlink libx264
-├── crates/
-│   ├── clipvid/                  # Video impl + komponen klip (Facecam, Captions, HitVfx)
-│   ├── clipvid-spec/             # definisi spec + validasi + parser (Rust/JSON)
-│   ├── clipvid-verify/           # gerbang audit (Previewer + audio analyze + diff)
-│   └── clipvid-cli/              # binary: render/frame/strip/inspect/audio/timeline
-├── templates/
+├── crates/                     # ✅ SUDAH DITERAPKAN 6 Des 2026 (workspace, commit 94232c48; parity LOLOS)
+│   ├── clipvid/                  # Video impl + komponen klip (Facecam, Captions, HitVfx) — dari fase5e
+│   ├── clipvid-spec/             # definisi spec + validasi + parser (Rust/JSON) — tanpa fframes, kunci CI gratis
+│   ├── clipvid-gates/            # 11 gerbang audit native Rust — dari fase5b-gates
+│   ├── clipvid-thumbnail/        # thumbnail native: cutout + upscale + GFPGAN + compositing — dari fase5c
+│   └── clipvid-cli/              # binary `clip`: render + gates + thumbnail — gabungan fase5a + 5b
+├── templates/                    # ⏳ MASIH TARGET (belum diterapkan)
 │   └── clip/                     # template crate klip baru (cargo-generate / scaffold)
-├── skills/
+├── skills/                       # ⏳ MASIH TARGET (belum diterapkan)
 │   └── clipvid-video/            # SKILL.md + references/ (aturan Motion Klip)
-├── clips/
+├── clips/                        # ⏳ MASIH TARGET (belum diterapkan)
 │   └── <nama-klip>/              # satu folder per klip: spec + media + out/ + VERIFIKASI.md
 │       ├── clip.json  # FINAL (Fase 3): format spec render
 │       ├── media/                   # VOD 1 file, VTT, SFX, BGM, font (bukan di git bila besar)

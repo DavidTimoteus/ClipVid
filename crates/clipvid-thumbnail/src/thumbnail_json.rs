@@ -19,14 +19,26 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use schemars::JsonSchema;
 use serde::Deserialize;
 
 // ---------------------------------------------------------------------------
 // Schema (serde) — nama field persis thumbnail.json §3.3.
 // ---------------------------------------------------------------------------
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct ThumbnailSpec {
+    /// Versi skema thumbnail.json (roadmap §6 — kebijakan di
+    /// `schemas/README.md`). `None` (field tidak ada) = v1 — semua spec
+    /// thumbnail produksi saat ini. Loader saat ini TIDAK menolak versi
+    /// tak dikenal (penolakan + `clip migrate` = pekerjaan terpisah).
+    /// JANGAN dikacaukan dengan `version` di bawah (versi DESAIN thumbnail,
+    /// mis. "v4") — `schema` adalah versi FORMAT file ini.
+    #[serde(default)]
+    pub schema: Option<u32>,
+    /// URI skema JSON untuk file ini (dipakai editor; loader mengabaikannya).
+    #[serde(default, rename = "$schema")]
+    pub schema_uri: Option<String>,
     pub clip: String,
     pub version: String,
     #[serde(default)]
@@ -50,7 +62,7 @@ pub struct ThumbnailSpec {
     pub _meta: Option<serde_json::Value>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Assets {
     pub font_anton: String,
     pub font_bold: String,
@@ -62,7 +74,7 @@ pub struct Assets {
     pub watermark: String,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Facecam {
     pub arc_base: i32,
     pub arc_coeff: f64,
@@ -114,13 +126,13 @@ pub struct Facecam {
     pub trim_rows: Option<u32>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct SoftKnee {
     pub factor: f64,
     pub threshold: u8,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Gameplay {
     pub asset: String,
     pub asset_md5: String,
@@ -133,21 +145,21 @@ pub struct Gameplay {
     pub x_bias: f64,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Unsharp {
     pub percent: i32,
     pub radius: i32,
     pub threshold: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Grid {
     pub alpha: u8,
     pub verticals: Vec<i32>,
     pub width: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Card {
     pub divider_gap: i32,
     pub font_size_final: u32,
@@ -171,7 +183,7 @@ pub struct Card {
     pub y0: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct CardShadow {
     pub alpha: u8,
     pub blur: u32,
@@ -179,7 +191,7 @@ pub struct CardShadow {
     pub dy: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct LabelStrip {
     pub centers: Vec<f64>,
     pub font_size_final: u32,
@@ -193,7 +205,7 @@ pub struct LabelStrip {
     pub text_dy_9x16: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Colors {
     pub base: [u8; 3],
     pub black: [u8; 3],
@@ -206,13 +218,13 @@ pub struct Colors {
     pub white: [u8; 3],
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Watermark {
     pub at: [i32; 2],
     pub size: u32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct FormatSpec {
     pub bar_y0: i32,
     #[serde(default)]
@@ -232,7 +244,7 @@ pub struct FormatSpec {
     pub strip: Strip,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct FormatOverrides {
     #[serde(default)]
     pub card_y0: Option<i32>,
@@ -242,13 +254,13 @@ pub struct FormatOverrides {
     pub pupil_canvas_after_shift: Option<[i32; 2]>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Crossfade {
     pub y0: i32,
     pub y1: i32,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, JsonSchema)]
 pub struct Strip {
     pub y0: i32,
     pub y1: i32,

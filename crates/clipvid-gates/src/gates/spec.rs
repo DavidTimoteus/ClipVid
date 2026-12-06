@@ -4,19 +4,20 @@
 //! secara ketat; field lain (sfx, bgm, words, ...) diabaikan — gerbang
 //! Python yang memakainya tetap jalan via wrapper 5a.
 
+use schemars::JsonSchema;
 use serde::Deserialize;
 
 /// [y0, y1, x0, x1] — urutan SAMA seperti Python `crop = (y0, y1, x0, x1)`.
 pub type Crop = [i64; 4];
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct LoudnormSpec {
     pub target_lufs: f64,
     pub tol: f64,
     pub max_tp: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct DissolveSpec {
     pub boundaries: Vec<i64>,
     pub half_window: i64,
@@ -38,7 +39,7 @@ impl DissolveSpec {
     }
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ProbesSpec {
     pub crop_final: Crop,
     /// Stage 3 (G7): crop sumber + daftar probe + resize + ambang.
@@ -57,14 +58,14 @@ pub struct ProbesSpec {
 /// Satu segmen [clip_start, clip_end, vod_start_s] (G7 clip→VOD).
 pub type Segment = [f64; 3];
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct SrcFrameCacheSpec {
     pub dir: String,
     pub pattern: String,
 }
 
 /// Satu SFX (G1): nama + pita + durasi + kind + start + template.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct SfxSpec {
     pub band: [i64; 2],
     pub dur: i64,
@@ -75,14 +76,14 @@ pub struct SfxSpec {
 }
 
 /// Satu batas dominance (G4): boundary + kata pertama + toleransi.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct DominanceSpec {
     pub boundary: i64,
     pub first_word: String,
     pub tol: i64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct EyeCheckSpec {
     pub frames: Vec<i64>,
     pub min_full_luma_outro: f64,
@@ -90,13 +91,13 @@ pub struct EyeCheckSpec {
     pub min_game_luma: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct OutroSpec {
     pub frames: Vec<i64>,
     pub min_blue_frac: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct CashPopSpec {
     #[serde(rename = "box")]
     pub box_: Crop,
@@ -104,7 +105,7 @@ pub struct CashPopSpec {
     pub min_frac: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct BadgeSpec {
     #[serde(rename = "box")]
     pub box_: Crop,
@@ -112,7 +113,7 @@ pub struct BadgeSpec {
     pub min_frac: f64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct FlashSpec {
     pub center: [i64; 2],
     pub f0: i64,
@@ -121,7 +122,7 @@ pub struct FlashSpec {
     pub radius: i64,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct VfxSpec {
     /// [x, y, pop_frame] per sticker.
     pub stickers: Vec<[i64; 3]>,
@@ -134,7 +135,7 @@ pub struct VfxSpec {
     pub flash: Option<FlashSpec>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct ReferencesSpec {
     #[serde(default)]
     pub v5_final: Option<String>,
@@ -145,12 +146,12 @@ pub struct ReferencesSpec {
     pub vod: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct DecompSpec {
     pub dialog_windows_frames: Vec<[i64; 2]>,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct DuckingSpec {
     pub gap_frames: [i64; 2],
     pub gap_seconds: [f64; 2],
@@ -159,7 +160,7 @@ pub struct DuckingSpec {
     pub voice_frames: [i64; 2],
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct BgmSpec {
     pub band: [i64; 2],
     pub dur: i64,
@@ -168,7 +169,7 @@ pub struct BgmSpec {
     pub template: String,
 }
 
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
 pub struct WordAuditSpec {
     pub min_count: i64,
     pub tol_frames: i64,
@@ -176,8 +177,17 @@ pub struct WordAuditSpec {
     pub total: i64,
 }
 
-#[derive(Debug, Clone, Deserialize, Default)]
+#[derive(Debug, Clone, Deserialize, Default, JsonSchema)]
 pub struct GatesSpec {
+    /// Versi skema gates-spec.json (roadmap §6 — kebijakan di
+    /// `schemas/README.md`). `None` (field tidak ada) = v1 — semua spec
+    /// gates produksi saat ini. Loader saat ini TIDAK menolak versi tak
+    /// dikenal (penolakan + `clip migrate` = pekerjaan terpisah).
+    #[serde(default)]
+    pub schema: Option<u32>,
+    /// URI skema JSON untuk file ini (dipakai editor; loader mengabaikannya).
+    #[serde(default, rename = "$schema")]
+    pub schema_uri: Option<String>,
     pub render: String,
     #[serde(default)]
     pub base_dir: String,

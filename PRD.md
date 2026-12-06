@@ -12,7 +12,7 @@
 - **Pemilik:** Boss (keputusan akhir) — dikerjakan Sye (+ Moni bila relevan).
 - **Repo:** `DavidTimoteus/ClipVid` (di-rename dari
   `DavidTimoteus/hyperframes-motion-klip`, 4 Des 2026).
-- **Dokumen pendamping:** `RENCANA.md` (roadmap + gerbang), `design.md` (arsitektur).
+- **Dokumen pendamping:** `docs/roadmap.md` (roadmap + status fase terkini), `design.md` (arsitektur). Rencana awal 4 Des 2026 sudah usang — arsipnya di `docs/history/2026-12-04-rencana-awal.md`.
 
 ## 1. Ringkasan
 
@@ -52,7 +52,7 @@ RENCANA sampai file final.
 | G1 | Render lebih cepat dari HyperFrames di workload klip beneran | **FINAL (Fase 0/1/4, terukur):** fframes 3,32× vs HyperFrames final pada jendela 10 dtk (102,9 vs 342,0 dtk, 600f portrait); **2,73×** pada klip penuh Nyolong 16,9 dtk (254,5 vs 695,4 dtk); **2,48×** Nyolong dari template Fase 4 (280,1 vs 695,4 dtk); pilot baru Nenek-Horor **~2,8×** per-frame vs HyperFrames. Ambang ≥2× pada klip 30–60 dtk TERPENUHI di pilot (24,3 dtk, 2,8×). |
 | G2 | Satu spesifikasi = satu klip | RENCANA klip → spec bertipe → render, tanpa skrip ffmpeg lepas di tengah jalan |
 | G3 | Gerbang audit jadi bagian engine | **FINAL (Fase 2 + 5b):** 10 gerbang + 1 regresi (G6b) jalan sebagai suite satu perintah — lolos 10/10 atas render Fase 1; **Fase 5b: semua 11 gerbang kini native Rust (`clip gates`), fallback Python 0, parity Nyolong 463 identik + 1 toleransi, Nenek 102/102 BIT-IDENTIK, waktu suite −33%/−38%.** |
-| G4 | Deterministik | Render ulang dari spec yang sama = byte-identik (md5 sama), seperti yang sudah berlaku untuk thumbnail PNG — **FINAL (Fase 5c Tahap 5): jalur `clip thumbnail` native terbukti deterministik (re-run md5 identik 9:16 `c41a6a48…` / 3:4 `fd7f9671…`); determinisme byte-identik render video penuh tetap target, belum dibuktikan md5.** |
+| G4 | Deterministik | Render ulang dari spec yang sama = **frame checkpoint pixel-identik + gates report identik** — **TERBUKTI di parity workspace 6 Des 2026** (Nyolong 1014/1014 frame, Nenek 1458/1458 frame, gates 11/11 identik; `work/parity/FRAME_PARITY.md`). **FINAL (Fase 5c Tahap 5): jalur `clip thumbnail` native terbukti deterministik (re-run md5 identik 9:16 `c41a6a48…` / 3:4 `fd7f9671…`) — md5 thumbnail PNG tetap syarat.** Md5 file MP4 penuh = bonus, bukan syarat (video stream sudah terbukti bit-identik via framemd5; container/audio bisa beda — lihat `work/parity/FRAME_PARITY.md`). |
 | G5 | Jalan di VM tanpa GPU | CPU backend saja; tidak ada langkah yang butuh GPU |
 | G6 | Klip tetap lolos standar Boss | Spec output: 1080×1920 60fps, −14 LUFS / TP < −1 dBTP, outro 4 dtk, watermark, 5 hashtag, subtitle hanya suara Windah |
 
@@ -230,7 +230,7 @@ referensi bila perlu); frame 780 tidak dicek di G10 (fade-in outro).
 | # | Persyaratan |
 |---|---|
 | NFR-1 | **Kecepatan — FINAL (Fase 0/1/4):** ~3,3× vs HyperFrames final pada jendela 10 dtk portrait 600f (102,9 vs 342,0 dtk; rentang semua kombinasi 2,2–3,7×); **2,73×** pada klip penuh Nyolong 16,9 dtk (254,5 vs 695,4 dtk); **2,48×** Nyolong dari template Fase 4 (280,1 dtk); pilot baru Nenek-Horor **~2,8×** per-frame (358,9 dtk / 1458f). Ambang ≥2× pada klip 30–60 dtk TERPENUHI (pilot 24,3 dtk, 2,8×). Dilarang menulis target dari klaim "30×" fframes (itu stress test SVG, bukan workload klip). **Fase 5b:** suite gates native −33%/−38% vs Python (bukan karena bahasa — ~90% wall suite adalah ffmpeg; tuas kecepatan = restrukturisasi ekstraksi). |
-| NFR-2 | Deterministik: render ulang spec sama → md5 sama (kecuali metadata waktu yang eksplisit) |
+| NFR-2 | Deterministik: render ulang spec sama → frame checkpoint pixel-identik + gates report identik; md5 thumbnail PNG tetap syarat; md5 MP4 penuh bonus (lihat G4) |
 | NFR-3 | Tanpa GPU: semua langkah wajib jalan di CPU backend (tiny-skia) di VM ini |
 | NFR-4 | First build: prebuilt Skia/ffmpeg di-download sekali; bila harus compile dari source (~20 menit) itu dicatat sebagai biaya satu kali, bukan tiap render |
 | NFR-5 | Versi di-pin exact + lockfile (pelajaran Fase 1 HyperFrames: `hyperframes@0.10.10` exact + `package-lock.json`) |

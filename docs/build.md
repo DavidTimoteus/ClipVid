@@ -1,7 +1,42 @@
 # ClipVid — Build Image & Cold Build
 
 Keputusan, bukti terukur, dan langkah reproduksi. Audit §3.2 langkah 4 +
-REV2 §6. Terakhir diperbarui: 6 Des 2026 15:22 UTC (22:22 WIB, sesi P1 — final).
+REV2 §6. Terakhir diperbarui: 7 Des 2026 ~01:35 WIB (P0-4 — §0 baru).
+
+## 0. Penyebab toolchain hilang: reset VM, root ephemeral (P0-4, 7 Des 2026)
+
+**Kesimpulan: toolchain hilang karena VM di-provision ulang dari base image
+— root ephemeral, `/home` persisten.** Setiap reset menghapus seluruh `/usr`
+(paket apt `nasm`/`yasm`/`clang`/`libclang-dev`, `libx264.so.163`,
+`/etc/containers/*`, `/usr/local/bin/crun-wrap`), sementara `/home`
+(`~/workspace`, `~/.cargo`, `~/.rustup`, `.deb` libx264, image store Podman)
+bertahan. Reset berikutnya PASTI menghilangkan toolchain lagi — pulihkan
+dengan satu perintah: `bash scripts/post-reset.sh` (lihat §3.1 + skrip itu).
+
+**Bukti:**
+- Empat reset tercatat pada 6 Des 2026 (penomoran sesi): #1 ~12:0x UTC,
+  #2 ~13:54 UTC (20:54 WIB), #3 ~20:54 WIB, #4 22:56 WIB. Catatan jujur:
+  penanda #2 dan #3 tumpang tindih di catatan sesi (13:54 UTC = 20:54 WIB),
+  jadi tiga reset terkonfirmasi jam pastinya dan satu penomoran reset
+  keempat ada di log sesi tanpa jam UTC terpisah. Reset #5 terjadi
+  7 Des 01:22 WIB (restore #6 sedang berjalan saat §0 ini ditulis).
+- `/var/log/apt/history.log*` + `/var/log/dpkg.log*`: NOL entri
+  `Remove`/`Purge` — log ikut terhapus tiap reset, jadi ketiadaan jejak
+  ini konsisten dengan reset, bukan dengan tidak adanya penghapusan.
+- `apt-mark showauto`: `nasm`, `yasm`, `clang`, `libclang-dev` semuanya
+  sudah manual → hipotesis `apt autoremove` **DITUTUP** (paket manual
+  tidak di-autoremove).
+- `systemctl list-timers`: `apt-daily` + `apt-daily-upgrade` ada tapi
+  tidak aktif (NEXT "-"); tidak ada timer lain yang menyentuh paket →
+  hipotesis `unattended-upgrades` **DITUTUP**.
+- `crontab`: perintah tidak ada di VM ini (cron tidak terpasang) → tidak
+  ada cron job penghapus.
+- `uptime` saat penyelidikan: 1 jam 05 mnt — boot ~16:00 UTC (23:00 WIB),
+  konsisten dengan reset #4 jam 22:56 WIB.
+
+Penyelidikan lengkap: bagian "Penyelidikan hilangnya toolchain" di bawah.
+Mitigasi: `scripts/check-toolchain.sh` + cron tiap jam +
+`scripts/post-reset.sh` (idempotent, semua input dari `/home`).
 
 ## 1. Keputusan
 

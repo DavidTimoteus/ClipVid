@@ -73,3 +73,6 @@ serde = { version = "=1.0.220", features = ["derive"] }
 serde_json = "=1.0.154"
 # md5 aset input (SPEC §2) — crate kecil, tanpa dependensi lain.
 md5 = "=0.7.0"
+# JSON Schema dari tipe Rust (roadmap §6, 7 Des 2026): derive JsonSchema di
+# thumbnail_json.rs; generator = test `gen_schemas` -> schemas/*.schema.json.
+schemars.workspace = true
