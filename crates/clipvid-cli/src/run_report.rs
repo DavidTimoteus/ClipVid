@@ -17,6 +17,11 @@
 //! - `output.ffprobe` hanya bila `ffprobe` ada dan sukses.
 //! - `peak_rss_mb` = VmHWM proses `clip` sendiri (`/proc/self/status`,
 //!   Linux saja) — proses anak ffmpeg TIDAK termasuk.
+//! - `video_spec_hash` / `video_vfx_hash` (Minggu 5-C, §9.4): hash
+//!   kanonis spec yang hanya memengaruhi video / VFX (tanpa field
+//!   audio-only) — acuan `clip render --audio-only` untuk membuktikan
+//!   video tidak berubah. `null` bila tidak ada --spec / hash gagal
+//!   dihitung; TIDAK PERNAH ditebak.
 //!
 //! Penulisan laporan TIDAK PERNAH mengubah exit code perintah: semua error
 //! ditelan (paling banter satu baris warning ke stderr).
@@ -26,6 +31,10 @@ use std::process::{Command, ExitCode};
 use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use serde_json::{Map, Value};
+
+use crate::audio_only::{
+    video_spec_hash as compute_video_spec_hash, video_vfx_hash as compute_video_vfx_hash,
+};
 
 /// Jalankan perintah, kembalikan stdout yang sudah di-trim, atau None bila
 /// gagal di-spawn / exit code bukan 0 / stdout kosong.
@@ -187,6 +196,18 @@ fn write_run_report_inner(
     let spec_sha256 = spec_path
         .as_ref()
         .and_then(|p| sha256_of(p))
+        .map(Value::String)
+        .unwrap_or(Value::Null);
+    // Hash video-relevan spec (§9.4): acuan audio-only render — dari
+    // JSON spec yang sama (bukan baca ulang file).
+    let video_spec_hash = spec_json
+        .as_ref()
+        .and_then(compute_video_spec_hash)
+        .map(Value::String)
+        .unwrap_or(Value::Null);
+    let video_vfx_hash = spec_json
+        .as_ref()
+        .and_then(compute_video_vfx_hash)
         .map(Value::String)
         .unwrap_or(Value::Null);
     let frames = spec_json
@@ -394,6 +415,8 @@ fn write_run_report_inner(
         spec_arg.map(Value::String).unwrap_or(Value::Null),
     );
     report.insert("spec_sha256".into(), spec_sha256);
+    report.insert("video_spec_hash".into(), video_spec_hash);
+    report.insert("video_vfx_hash".into(), video_vfx_hash);
     report.insert("video_hash".into(), video_hash);
     report.insert("audio_hash".into(), audio_hash);
     report.insert("binary_md5".into(), binary_md5);

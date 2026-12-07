@@ -48,6 +48,33 @@ pub const SPEED_MIN: f64 = 0.25;
 /// Lihat `SPEED_MIN`.
 pub const SPEED_MAX: f64 = 4.0;
 
+/// Geometri HitVfx (roadmap §9.5) — SATU sumber kebenaran untuk validator
+/// (`ClipSpec::validate`) + renderer (`components::hit_vfx_svg`).
+/// - `HIT_RING_MAX_RADIUS`: radius akhir ring di frame puncak (120px di
+///   kanvas 1080×1920 — cincin 240px jelas terlihat tanpa menelan layar).
+/// - `HIT_SPEED_LINE_LEN`: panjang garis kecepatan dari anchor.
+/// - `HIT_FLASH_RADIUS`: radius glow flash (cahaya lembut, BUKAN oklusi —
+///   seperti `gold_flash` full-screen yang sudah diterima sistem).
+/// - `HIT_OCCLUSION_RADIUS`: radius lingkaran efek yang TIDAK BOLEH
+///   menyentuh zona lindung (wajah/subtitle/badge/banner) = max(ring,
+///   speed-lines) = 120. Dipilih supaya anchor contoh audit §9.5
+///   [540, 980] pada spec Nyolong LOLOS: jarak ke subtitle (bawah y835)
+///   = 145px > 120, ke banner (bawah y728) = 252px, ke badge (x≥770)
+///   tidak bersinggungan — margin terketat 25px.
+/// - `HIT_VFX_FRAMES`: durasi efek terpanjang (ring 12f); flash 1f naik +
+///   8f turun, speed-lines 8f — lihat `hit_vfx_svg`.
+pub const HIT_RING_MAX_RADIUS: f64 = 120.0;
+pub const HIT_SPEED_LINE_LEN: f64 = 120.0;
+pub const HIT_FLASH_RADIUS: f64 = 220.0;
+pub const HIT_OCCLUSION_RADIUS: f64 = 120.0;
+pub const HIT_VFX_FRAMES: usize = 12;
+/// Durasi tiap komponen hit (frame): flash 8f, ring 12f (= HIT_VFX_FRAMES),
+/// speed-lines 8f. Flash mencapai puncak DI frame impact (bukan naik
+/// dulu — pukulan tidak menunggu), lalu meluruh linear.
+pub const HIT_FLASH_FRAMES: usize = 8;
+pub const HIT_RING_FRAMES: usize = 12;
+pub const HIT_SPEED_LINES_FRAMES: usize = 8;
+
 /// Toleransi perbandingan float untuk nilai yang dibulatkan ke 4 desimal
 /// (semua waktu di spec ditulis dari frame/60 yang dibulatkan).
 const EPS: f64 = 1e-3;
@@ -90,6 +117,17 @@ pub struct ClipSpec {
     pub bgm: Vec<BgmSpec>,
     #[serde(default)]
     pub sfx: Vec<SfxSpec>,
+    /// Hit gabungan SFX + VFX (roadmap §9.5): satu frame impact = satu
+    /// SFX yang onset-nya TEPAT di frame itu + VFX (flash/ring/
+    /// speed-lines) yang puncaknya di frame itu. Field opsional dengan
+    /// default kosong — spec lama (tanpa `hits`) tetap valid dan
+    /// me-render identik; TIDAK ada bump versi skema (tetap v2, kebijakan
+    /// di `schemas/README.md`: field opsional baru = tidak bump).
+    /// Alasan TIDAK bump: tidak ada field lama yang berubah arti/tipe,
+    /// tidak ada field wajib baru; builder lama menolak spec berhits
+    /// (`deny_unknown_fields`) — gagal-aman, bukan render diam-diam.
+    #[serde(default)]
+    pub hits: Vec<HitSpec>,
     pub vfx: VfxSpec,
     pub watermark: OverlaySpec,
     pub banner: BannerSpec,
@@ -365,6 +403,54 @@ pub struct SfxSpec {
     /// Frame klip tempat SFX mulai (bukan detik — frame yang diukur).
     pub frame: usize,
     pub gain_db: f32,
+}
+
+/// Satu hit gabungan SFX + VFX (roadmap §9.5) — contoh kanonis dari audit:
+///
+/// ```json
+/// { "frame": 472,
+///   "sfx": { "file": "punch.wav", "gain_db": -3.0 },
+///   "vfx": { "flash": true, "ring": true, "speed_lines": true,
+///            "anchor": [540, 980] } }
+/// ```
+///
+/// `frame` adalah SATU sumber kebenaran untuk selaras audio-visual:
+/// onset SFX = `frame` (track audio mulai di `frame/fps`), puncak VFX =
+/// `frame` (flash mencapai puncak 1f sesudahnya, ring mulai mengembang).
+/// Prinsip yang sudah berlaku: SFX dibuktikan kehadiran + selaras frame
+/// impact (gates G9) — hit yang SFX-nya tidak selaras VFX-nya tidak
+/// pernah lolos audit telinga Boss.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HitSpec {
+    /// Frame klip tempat hit terjadi (SFX onset + puncak VFX).
+    pub frame: usize,
+    pub sfx: HitSfxSpec,
+    pub vfx: HitVfxSpec,
+}
+
+/// SFX di dalam satu hit — bentuknya sama dengan `SfxSpec` tanpa `frame`
+/// (frame-nya milik hit, bukan SFX-nya).
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HitSfxSpec {
+    pub file: String,
+    pub gain_db: f32,
+}
+
+/// VFX di dalam satu hit. Minimal SATU dari flash/ring/speed_lines harus
+/// true (validator menolak hit tanpa efek). `anchor` = titik tumbukan di
+/// kanvas (mis. titik kontak tangan + target) — validator memastikan
+/// lingkaran efek (radius `HIT_OCCLUSION_RADIUS`) tidak menutupi wajah,
+/// subtitle, badge, atau banner.
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct HitVfxSpec {
+    pub flash: bool,
+    pub ring: bool,
+    pub speed_lines: bool,
+    /// [x, y] titik tumbukan di kanvas 1080×1920.
+    pub anchor: [f64; 2],
 }
 
 /// Semua VFX overlay (data-driven; animasinya perilaku tetap builder).
@@ -730,6 +816,9 @@ impl ClipSpec {
         for (i, s) in self.sfx.iter().enumerate() {
             need_file(&mut v, &format!("sfx[{i}].file"), &s.file);
         }
+        for (i, h) in self.hits.iter().enumerate() {
+            need_file(&mut v, &format!("hits[{i}].sfx.file"), &h.sfx.file);
+        }
 
         // Segmen.
         for (i, seg) in self.segments.iter().enumerate() {
@@ -989,6 +1078,113 @@ impl ClipSpec {
                     &mut v,
                     format!("sfx[{i}].gain_db: {} di luar -60..=12", s.gain_db),
                 );
+            }
+        }
+
+        // Hits (§9.5): SFX + VFX dalam satu frame impact.
+        //
+        // Aturan oklusi — TIDAK ADA aturan VFX-menutupi sebelum ini
+        // (validator lama hanya mengecek rect di dalam kanvas), jadi aturan
+        // ini BARU dan didefinisikan di sini:
+        // - Zona lindung = rect yang TIDAK BOLEH disentuh lingkaran efek
+        //   (radius HIT_OCCLUSION_RADIUS di sekitar anchor): facecam
+        //   (clip_rect = area wajah yang tampil di kanvas), subtitle
+        //   (captions.rect), badge, banner (full-width, y..y+height).
+        // - Watermark TIDAK masuk zona lindung: ia full-frame + VFX
+        //   di-render DI BAWAH watermark (z-order), jadi VFX tidak pernah
+        //   menutupinya; flash glow juga cahaya lembut, bukan oklusi.
+        // - Gameplay juga bukan zona lindung: hit MEMANG mendarat di
+        //   aksi gameplay (itulah gunanya anchor).
+        // - Anchor sendiri harus di dalam kanvas; lingkaran boleh
+        //   melewati tepi kanvas (ter-clip, bukan error).
+        let circle_hits_rect = |cx: f64, cy: f64, r: f64, rect: [f64; 4]| -> bool {
+            let nx = cx.clamp(rect[0], rect[0] + rect[2]);
+            let ny = cy.clamp(rect[1], rect[1] + rect[3]);
+            (cx - nx).powi(2) + (cy - ny).powi(2) < r * r
+        };
+        let mut protected: Vec<(&str, [f64; 4])> = vec![
+            ("facecam", self.facecam.clip_rect),
+            ("subtitle", self.captions.rect),
+            (
+                "banner",
+                [0.0, self.banner.y, self.width as f64, self.banner.height],
+            ),
+        ];
+        if let Some(b) = &self.vfx.badge {
+            protected.push(("badge", [b.x, b.y, b.w, b.h]));
+        }
+        for (i, h) in self.hits.iter().enumerate() {
+            let p = format!("hits[{i}] (frame {})", h.frame);
+            if h.frame >= self.total_frames {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}: frame {} di luar klip (total {})",
+                        h.frame, self.total_frames
+                    ),
+                );
+            }
+            if h.sfx.file.trim().is_empty() {
+                err(&mut v, format!("{p}.sfx.file: nama file kosong"));
+            }
+            if !(-60.0..=12.0).contains(&h.sfx.gain_db) {
+                err(
+                    &mut v,
+                    format!("{p}.sfx.gain_db: {} di luar -60..=12", h.sfx.gain_db),
+                );
+            }
+            if !h.vfx.flash && !h.vfx.ring && !h.vfx.speed_lines {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.vfx: tanpa efek (flash/ring/speed_lines semua false) — hit tanpa VFX bukan hit"
+                    ),
+                );
+            }
+            let (ax, ay) = (h.vfx.anchor[0], h.vfx.anchor[1]);
+            if !(0.0..=self.width as f64).contains(&ax) || !(0.0..=self.height as f64).contains(&ay)
+            {
+                err(
+                    &mut v,
+                    format!(
+                        "{p}.vfx.anchor: [{ax}, {ay}] di luar kanvas {}x{}",
+                        self.width, self.height
+                    ),
+                );
+            }
+            for (name, rect) in &protected {
+                if circle_hits_rect(ax, ay, HIT_OCCLUSION_RADIUS, *rect) {
+                    err(
+                        &mut v,
+                        format!(
+                            "{p}.vfx: lingkaran efek (r={HIT_OCCLUSION_RADIUS} di sekitar anchor [{ax}, {ay}]) menutupi {name} {rect:?} — geser anchor menjauhi {name}"
+                        ),
+                    );
+                }
+            }
+            // SFX ganda = bunyi ganda: hit yang (frame, file)-nya sama
+            // dengan SFX biasa / hit lain akan memutar file itu 2× di
+            // frame yang sama (audio() menambah track untuk keduanya).
+            for s in self.sfx.iter() {
+                if s.frame == h.frame && s.file == h.sfx.file {
+                    err(
+                        &mut v,
+                        format!(
+                            "{p}.sfx: file '{}' sudah ada di sfx[] pada frame yang sama — SFX akan berbunyi 2×; hapus salah satunya",
+                            h.sfx.file
+                        ),
+                    );
+                }
+            }
+            for (j, h2) in self.hits.iter().enumerate() {
+                if j < i && h2.frame == h.frame && h2.sfx.file == h.sfx.file {
+                    err(
+                        &mut v,
+                        format!(
+                            "{p}.sfx: duplikat hits[{j}] (frame + file sama) — SFX akan berbunyi 2×"
+                        ),
+                    );
+                }
             }
         }
 
@@ -1265,6 +1461,177 @@ mod tests {
         );
         assert_eq!(spec.total_frames, 1014);
         assert_eq!(spec.segments.len(), 3);
+    }
+
+    /// Hit §9.5 bentuk kanonis audit (frame 472, punch, anchor
+    /// [540, 980]) LOLOS pada spec Nyolong — kalibrasi radius oklusi:
+    /// anchor ini 145px dari subtitle, 252px dari banner, di luar badge.
+    /// File SFX memakai `sfx_kaching.wav` (sudah ada di fixture media).
+    #[test]
+    fn hit_audit_example_passes_on_nyolong() {
+        let mut spec = load_example();
+        spec.hits.push(HitSpec {
+            frame: 472,
+            sfx: HitSfxSpec {
+                file: "sfx_kaching.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: HitVfxSpec {
+                flash: true,
+                ring: true,
+                speed_lines: true,
+                anchor: [540.0, 980.0],
+            },
+        });
+        let media_dir = fixture_media_dir(&spec, "hit-ok");
+        let v = spec.validate(&media_dir);
+        assert!(
+            v.is_ok(),
+            "hit contoh audit harus lolos, error: {:?}",
+            v.errors
+        );
+        // Bentuk JSON §9.5 persis (frame/sfx/vfx) ter-parse ke HitSpec.
+        let hit: HitSpec = serde_json::from_str(
+            r#"{"frame": 472, "sfx": {"file": "punch.wav", "gain_db": -3.0},
+                "vfx": {"flash": true, "ring": true, "speed_lines": true,
+                        "anchor": [540, 980]}}"#,
+        )
+        .expect("JSON hit §9.5 harus ter-parse");
+        assert_eq!(hit.frame, 472);
+        assert_eq!(hit.sfx.file, "punch.wav");
+        assert!(hit.vfx.ring);
+        assert_eq!(hit.vfx.anchor, [540.0, 980.0]);
+    }
+
+    fn spec_with_hit(frame: usize, anchor: [f64; 2]) -> (ClipSpec, PathBuf) {
+        let mut spec = load_example();
+        spec.hits.push(HitSpec {
+            frame,
+            sfx: HitSfxSpec {
+                file: "sfx_kaching.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: HitVfxSpec {
+                flash: true,
+                ring: true,
+                speed_lines: true,
+                anchor,
+            },
+        });
+        let media_dir = fixture_media_dir(
+            &spec,
+            &format!("hit-{frame}-{}-{}", anchor[0] as i64, anchor[1] as i64),
+        );
+        (spec, media_dir)
+    }
+
+    fn assert_hit_rejected(spec: &ClipSpec, media_dir: &Path, needle: &str) {
+        let v = spec.validate(media_dir);
+        assert!(
+            !v.is_ok(),
+            "hit ini harus DITOLAK, tapi lolos (needle: {needle})"
+        );
+        assert!(
+            v.errors.iter().any(|e| e.contains(needle)),
+            "error harus menyebut '{needle}', error yang ada: {:?}",
+            v.errors
+        );
+    }
+
+    #[test]
+    fn hit_anchor_on_subtitle_rejected() {
+        // Captions Nyolong: rect [40, 745, 1000, 90] — anchor di tengahnya.
+        let (spec, dir) = spec_with_hit(472, [540.0, 790.0]);
+        assert_hit_rejected(&spec, &dir, "subtitle");
+    }
+
+    #[test]
+    fn hit_anchor_on_facecam_rejected() {
+        // Facecam tampil di clip_rect [0, 0, 1080, 540].
+        let (spec, dir) = spec_with_hit(472, [540.0, 270.0]);
+        assert_hit_rejected(&spec, &dir, "facecam");
+    }
+
+    #[test]
+    fn hit_anchor_on_banner_rejected() {
+        // Banner Nyolong: y 540..728, full-width.
+        let (spec, dir) = spec_with_hit(472, [540.0, 600.0]);
+        assert_hit_rejected(&spec, &dir, "banner");
+    }
+
+    #[test]
+    fn hit_anchor_on_badge_rejected() {
+        // Badge Nyolong: [770, 1030, 301, 70].
+        let (spec, dir) = spec_with_hit(472, [900.0, 1060.0]);
+        assert_hit_rejected(&spec, &dir, "badge");
+    }
+
+    #[test]
+    fn hit_ring_grazing_subtitle_rejected() {
+        // Anchor 100px di bawah subtitle (bawah y835): lingkaran r=120
+        // menyentuh rect meski anchor-nya di luar — tetap ditolak.
+        let (spec, dir) = spec_with_hit(472, [540.0, 935.0]);
+        assert_hit_rejected(&spec, &dir, "subtitle");
+    }
+
+    #[test]
+    fn hit_without_any_effect_rejected() {
+        let mut spec = load_example();
+        spec.hits.push(HitSpec {
+            frame: 472,
+            sfx: HitSfxSpec {
+                file: "sfx_kaching.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: HitVfxSpec {
+                flash: false,
+                ring: false,
+                speed_lines: false,
+                anchor: [540.0, 980.0],
+            },
+        });
+        let media_dir = fixture_media_dir(&spec, "hit-noeffect");
+        assert_hit_rejected(&spec, &media_dir, "tanpa efek");
+    }
+
+    #[test]
+    fn hit_frame_out_of_range_rejected() {
+        let (spec, dir) = spec_with_hit(2000, [540.0, 980.0]);
+        assert_hit_rejected(&spec, &dir, "di luar klip");
+    }
+
+    #[test]
+    fn hit_duplicate_sfx_rejected() {
+        // sfx[0] Nyolong = sfx_kaching.wav di frame 450 — hit yang sama
+        // (frame + file) akan memutar file 2×.
+        let (spec, dir) = spec_with_hit(450, [540.0, 980.0]);
+        assert_hit_rejected(&spec, &dir, "2×");
+    }
+
+    #[test]
+    fn hit_gain_out_of_range_rejected() {
+        let mut spec = load_example();
+        spec.hits.push(HitSpec {
+            frame: 472,
+            sfx: HitSfxSpec {
+                file: "sfx_kaching.wav".into(),
+                gain_db: 20.0,
+            },
+            vfx: HitVfxSpec {
+                flash: true,
+                ring: false,
+                speed_lines: false,
+                anchor: [540.0, 980.0],
+            },
+        });
+        let media_dir = fixture_media_dir(&spec, "hit-gain");
+        assert_hit_rejected(&spec, &media_dir, "gain_db");
+    }
+
+    #[test]
+    fn hit_anchor_outside_canvas_rejected() {
+        let (spec, dir) = spec_with_hit(472, [2000.0, 980.0]);
+        assert_hit_rejected(&spec, &dir, "di luar kanvas");
     }
 
     /// Field gaya caption v5: field baru ter-parse, validasi lolos, dan

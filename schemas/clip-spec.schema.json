@@ -591,6 +591,80 @@
       ],
       "type": "object"
     },
+    "HitSfxSpec": {
+      "additionalProperties": false,
+      "description": "SFX di dalam satu hit — bentuknya sama dengan `SfxSpec` tanpa `frame`\n(frame-nya milik hit, bukan SFX-nya).",
+      "properties": {
+        "file": {
+          "type": "string"
+        },
+        "gain_db": {
+          "format": "float",
+          "type": "number"
+        }
+      },
+      "required": [
+        "file",
+        "gain_db"
+      ],
+      "type": "object"
+    },
+    "HitSpec": {
+      "additionalProperties": false,
+      "description": "Satu hit gabungan SFX + VFX (roadmap §9.5) — contoh kanonis dari audit:\n\n```json\n{ \"frame\": 472,\n  \"sfx\": { \"file\": \"punch.wav\", \"gain_db\": -3.0 },\n  \"vfx\": { \"flash\": true, \"ring\": true, \"speed_lines\": true,\n           \"anchor\": [540, 980] } }\n```\n\n`frame` adalah SATU sumber kebenaran untuk selaras audio-visual:\nonset SFX = `frame` (track audio mulai di `frame/fps`), puncak VFX =\n`frame` (flash mencapai puncak 1f sesudahnya, ring mulai mengembang).\nPrinsip yang sudah berlaku: SFX dibuktikan kehadiran + selaras frame\nimpact (gates G9) — hit yang SFX-nya tidak selaras VFX-nya tidak\npernah lolos audit telinga Boss.",
+      "properties": {
+        "frame": {
+          "description": "Frame klip tempat hit terjadi (SFX onset + puncak VFX).",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "sfx": {
+          "$ref": "#/$defs/HitSfxSpec"
+        },
+        "vfx": {
+          "$ref": "#/$defs/HitVfxSpec"
+        }
+      },
+      "required": [
+        "frame",
+        "sfx",
+        "vfx"
+      ],
+      "type": "object"
+    },
+    "HitVfxSpec": {
+      "additionalProperties": false,
+      "description": "VFX di dalam satu hit. Minimal SATU dari flash/ring/speed_lines harus\ntrue (validator menolak hit tanpa efek). `anchor` = titik tumbukan di\nkanvas (mis. titik kontak tangan + target) — validator memastikan\nlingkaran efek (radius `HIT_OCCLUSION_RADIUS`) tidak menutupi wajah,\nsubtitle, badge, atau banner.",
+      "properties": {
+        "anchor": {
+          "description": "[x, y] titik tumbukan di kanvas 1080×1920.",
+          "items": {
+            "format": "double",
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        },
+        "flash": {
+          "type": "boolean"
+        },
+        "ring": {
+          "type": "boolean"
+        },
+        "speed_lines": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "flash",
+        "ring",
+        "speed_lines",
+        "anchor"
+      ],
+      "type": "object"
+    },
     "OutroSpec": {
       "additionalProperties": false,
       "properties": {
@@ -1139,6 +1213,13 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "hits": {
+      "description": "Hit gabungan SFX + VFX (roadmap §9.5): satu frame impact = satu\nSFX yang onset-nya TEPAT di frame itu + VFX (flash/ring/\nspeed-lines) yang puncaknya di frame itu. Field opsional dengan\ndefault kosong — spec lama (tanpa `hits`) tetap valid dan\nme-render identik; TIDAK ada bump versi skema (tetap v2, kebijakan\ndi `schemas/README.md`: field opsional baru = tidak bump).\nAlasan TIDAK bump: tidak ada field lama yang berubah arti/tipe,\ntidak ada field wajib baru; builder lama menolak spec berhits\n(`deny_unknown_fields`) — gagal-aman, bukan render diam-diam.",
+      "items": {
+        "$ref": "#/$defs/HitSpec"
+      },
+      "type": "array"
     },
     "master_gain_db": {
       "description": "Trim master gain (dB) — dikalibrasi dari `audio analyze` + ebur128\nindependen (bukan per-track normalize_lufs — PRD FR-05).",

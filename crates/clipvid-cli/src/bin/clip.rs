@@ -12,6 +12,7 @@
 //! clip review --spec <clip.json> --render <render.mp4> --gates-spec <gates-spec.json> [--out <dir>]
 //! clip init --vod <vod.mp4> --vtt <captions.vtt> --window A..B --output <clip.json>
 //! clip hits suggest --spec <clip.json> --render <render.mp4> [--reference f1,f2,...]
+//! clip render --audio-only --reuse-video <render-lama.mp4> --spec <clip.json> -o <out.mp4> --run-report <work/runs/render-*/report.json>
 //! clip --spec examples/nyolong/clip.json <perintah fframes>
 //! ```
 //! Perintah fframes: `render [RANGE] [-o out.mp4]`, `frame`, `strip`,
@@ -32,6 +33,20 @@ use std::time::Instant;
 fn main() -> ExitCode {
     let t0 = Instant::now();
     let args: Vec<String> = std::env::args().collect();
+    // Audio-only render (§9.4, Minggu 5-C): `clip render --audio-only …`
+    // ditangkap SEBELUM jalur fframes — `run_cli` tidak mengenal flag
+    // ini. Laporan run tetap ditulis sebagai "render" (video_hash-nya =
+    // hash video yang dipakai ulang).
+    if args
+        .iter()
+        .any(|a| a == clipvid_cli::audio_only::AUDIO_ONLY_FLAG)
+    {
+        let code = clipvid_cli::audio_only::run_audio_only(&args[1..]);
+        if clipvid_cli::run_report::is_real_work("render", &args) {
+            clipvid_cli::run_report::write_run_report("render", &args, t0, code);
+        }
+        return code;
+    }
     let command = args.get(1).map(|s| s.as_str()).unwrap_or("");
     let (cmd_name, code) = match command {
         "gates" => ("gates", clipvid_cli::wrapper::run_gates(&args[2..])),

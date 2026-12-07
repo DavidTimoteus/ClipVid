@@ -17,7 +17,7 @@ use std::path::Path;
 
 use components::{
     OutroScene, SegmentScene, badge_svg, build_captions, cash_pop_svg, gold_flash_opacity,
-    grade_matrix, render_captions_v5, sticker_svg,
+    grade_matrix, hit_vfx_svg, render_captions_v5, sticker_svg,
 };
 use fframes::captions::Captions;
 use fframes::cli::clap;
@@ -156,6 +156,19 @@ impl Video for ClipVideo<'_> {
                     .gain_db(s.gain_db),
             );
         }
+        // Hit (§9.5): SFX hit onset-nya TEPAT di frame impact — frame yang
+        // sama dengan puncak VFX-nya. Validator menolak hit yang (frame,
+        // file)-nya duplikat sfx[] — jadi track di sini tidak pernah
+        // berbunyi 2× dengan track di atas.
+        for h in self.spec.hits.iter() {
+            tracks.push(
+                AudioTrack::new(
+                    h.sfx.file.as_str(),
+                    Second(h.frame as f32 / fps as f32)..Eof,
+                )
+                .gain_db(h.sfx.gain_db),
+            );
+        }
         AudioMap::from(tracks)
     }
 
@@ -208,6 +221,8 @@ impl Video for ClipVideo<'_> {
             Some(c) => cash_pop_svg(c, g),
             None => Svgr::empty(),
         };
+        // HitVfx (§9.5): satu SVG per hit yang aktif di frame ini.
+        let hits: Vec<Svgr> = spec.hits.iter().map(|h| hit_vfx_svg(h, g)).collect();
         svgr!(
             <svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920" viewBox="0 0 1080 1920">
                 <defs>
@@ -228,6 +243,14 @@ impl Video for ClipVideo<'_> {
                         <stop offset="0" stop-color="#FFD700" stop-opacity="0.85" />
                         <stop offset="0.45" stop-color="#FFAA00" stop-opacity="0.35" />
                         <stop offset="0.75" stop-color="#FFAA00" stop-opacity="0" />
+                    </radialGradient>
+                    // Hit flash (§9.5): glow putih-emas di sekitar anchor —
+                    // objectBoundingBox (default) memetakan gradasi ke
+                    // bounding box lingkaran flash (r=220).
+                    <radialGradient id="hit-flash-grad" cx="0.5" cy="0.5" r="0.5">
+                        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.9" />
+                        <stop offset="0.5" stop-color="#FFD700" stop-opacity="0.45" />
+                        <stop offset="1" stop-color="#FFD700" stop-opacity="0" />
                     </radialGradient>
                     // Caption gaya v5 (lihat components::render_captions_v5):
                     // gradasi emas kata aktif / hero / putih settled + gloss
@@ -275,6 +298,9 @@ impl Video for ClipVideo<'_> {
                 ) } else { Svgr::empty() }}
                 // Gold flash (di bawah subtitle, di atas video).
                 <rect x="0" y="0" width="1080" height="1920" fill="url(#gold-grad)" opacity={flash_op} />
+                // HitVfx (§9.5): di atas video + gold flash, di bawah grain/
+                // watermark/subtitle — VFX tidak pernah menutupi UI.
+                {hits}
                 // Film grain statis.
                 <rect x="0" y="0" width="1080" height="1920" fill="url(#grain-pat)" opacity={spec.grain.opacity} />
                 // Watermark + banner, hanya di segmen.

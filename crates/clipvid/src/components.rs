@@ -24,8 +24,9 @@ use fframes::{
 };
 
 use crate::spec::{
-    BadgeSpec, CashPopSpec, Cue, GoldFlashSpec, PushInSpec, SegmentSpec, StickerSpec,
-    StickerStyle, ZoomPunchSpec, DISSOLVE_SEC,
+    BadgeSpec, CashPopSpec, Cue, DISSOLVE_SEC, GoldFlashSpec, HIT_FLASH_FRAMES, HIT_FLASH_RADIUS,
+    HIT_RING_FRAMES, HIT_RING_MAX_RADIUS, HIT_SPEED_LINE_LEN, HIT_SPEED_LINES_FRAMES, HitSpec,
+    PushInSpec, SegmentSpec, StickerSpec, StickerStyle, ZoomPunchSpec,
 };
 
 /// Frame per detik — dari spec (60 untuk Motion Klip).
@@ -943,6 +944,126 @@ pub fn gold_flash_opacity(flash: &GoldFlashSpec, g: usize) -> f64 {
     }
 }
 
+// ---------- HitVfx (§9.5) ----------
+//
+// Satu hit = flash + ring + speed-lines yang puncaknya di frame impact
+// (`hit.frame`) dan meluruh dalam 8–12f. Perilaku animasi tetap (seperti
+// sticker/badge/cash-pop); semua angka dari spec + konstanta HIT_* di
+// `clipvid-spec` (satu sumber kebenaran dengan validator).
+// - Flash: glow radial putih-emas (gradasi `#hit-flash-grad` di defs
+//   lib.rs) — puncak 0.55 DI frame impact, luruh linear 8f. Glow adalah
+//   cahaya, bukan oklusi (lihat validator: tidak masuk radius oklusi).
+// - Ring: cincin putih mengembang 30 -> 120px dalam 12f, opasitas
+//   0.9 -> 0.
+// - Speed-lines: 8 garis radial (tiap 45°) dari r=60 mengembang ke
+//   r=180 dalam 8f, opasitas 0.9 -> 0.
+
+/// Puncak flash hit = 0.55 — sedikit di atas peak gold flash biasa
+/// (0.5) karena flash hit lokal + singkat, bukan full-screen.
+pub const HIT_FLASH_PEAK: f64 = 0.55;
+/// Radius awal ring (px) — cincin mulai kecil lalu mengembang.
+pub const HIT_RING_MIN_RADIUS: f64 = 30.0;
+/// Radius dalam speed-lines (px) — garis mulai di sini, bukan di anchor.
+pub const HIT_SPEED_LINES_INNER: f64 = 60.0;
+/// Jumlah garis kecepatan (tiap 45°).
+pub const HIT_SPEED_LINES_COUNT: usize = 8;
+
+/// Opasitas flash hit di frame global g (0 bila flash mati / di luar
+/// jendela 8f). Puncak DI frame impact.
+pub fn hit_flash_opacity(hit: &HitSpec, g: usize) -> f64 {
+    if !hit.vfx.flash {
+        return 0.0;
+    }
+    let dt = g as i64 - hit.frame as i64;
+    if dt < 0 || dt >= HIT_FLASH_FRAMES as i64 {
+        0.0
+    } else {
+        HIT_FLASH_PEAK * (1.0 - dt as f64 / HIT_FLASH_FRAMES as f64)
+    }
+}
+
+/// (radius, opasitas) ring hit di frame g, atau None bila ring mati /
+/// di luar jendela 12f.
+pub fn hit_ring_state(hit: &HitSpec, g: usize) -> Option<(f64, f64)> {
+    if !hit.vfx.ring {
+        return None;
+    }
+    let dt = g as i64 - hit.frame as i64;
+    if dt < 0 || dt >= HIT_RING_FRAMES as i64 {
+        return None;
+    }
+    let t = dt as f64 / HIT_RING_FRAMES as f64;
+    Some((
+        HIT_RING_MIN_RADIUS + (HIT_RING_MAX_RADIUS - HIT_RING_MIN_RADIUS) * t,
+        0.9 * (1.0 - t),
+    ))
+}
+
+/// (radius luar, opasitas) speed-lines hit di frame g, atau None bila
+/// mati / di luar jendela 8f.
+pub fn hit_speed_lines_state(hit: &HitSpec, g: usize) -> Option<(f64, f64)> {
+    if !hit.vfx.speed_lines {
+        return None;
+    }
+    let dt = g as i64 - hit.frame as i64;
+    if dt < 0 || dt >= HIT_SPEED_LINES_FRAMES as i64 {
+        return None;
+    }
+    let t = dt as f64 / HIT_SPEED_LINES_FRAMES as f64;
+    Some((
+        HIT_SPEED_LINES_INNER + HIT_SPEED_LINE_LEN * t,
+        0.9 * (1.0 - t),
+    ))
+}
+
+/// SVG VFX satu hit di frame global g — kosong di luar jendela efek
+/// (frame..frame+12). Dipanggil `ClipVideo::render_frame` untuk tiap hit.
+pub fn hit_vfx_svg<'a>(hit: &'a HitSpec, g: usize) -> Svgr<'a> {
+    let flash_op = hit_flash_opacity(hit, g);
+    let ring = hit_ring_state(hit, g);
+    let lines = hit_speed_lines_state(hit, g);
+    if flash_op == 0.0 && ring.is_none() && lines.is_none() {
+        return Svgr::empty();
+    }
+    let (ax, ay) = (hit.vfx.anchor[0], hit.vfx.anchor[1]);
+    let flash = if flash_op > 0.0 {
+        svgr!(
+            <circle cx={ax} cy={ay} r={HIT_FLASH_RADIUS} fill="url(#hit-flash-grad)" opacity={flash_op} />
+        )
+    } else {
+        Svgr::empty()
+    };
+    let ring_svg = match ring {
+        Some((r, op)) => svgr!(
+            <circle cx={ax} cy={ay} r={r} fill="none" stroke="#FFFFFF" stroke-width="10" opacity={op} />
+        ),
+        None => Svgr::empty(),
+    };
+    let lines_svg: Vec<Svgr> = match lines {
+        Some((r_out, op)) => (0..HIT_SPEED_LINES_COUNT)
+            .map(|k| {
+                let a = (k as f64 * 360.0 / HIT_SPEED_LINES_COUNT as f64).to_radians();
+                let (x1, y1) = (
+                    ax + HIT_SPEED_LINES_INNER * a.cos(),
+                    ay + HIT_SPEED_LINES_INNER * a.sin(),
+                );
+                let (x2, y2) = (ax + r_out * a.cos(), ay + r_out * a.sin());
+                svgr!(
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#FFFFFF" stroke-width="8" opacity={op} />
+                )
+            })
+            .collect(),
+        None => Vec::new(),
+    };
+    svgr!(
+        <g>
+            {flash}
+            {ring_svg}
+            {lines_svg}
+        </g>
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -951,6 +1072,81 @@ mod tests {
     /// Wiring slow-mo v2: `.speed()` hanya pada Clip gameplay, facecam
     /// tetap 1×. Dibuktikan lewat field `speed` fframes `Clip` (pub) —
     /// bukan lewat render (render butuh VOD + RAM, lihat preflight).
+    #[test]
+    fn hit_flash_peaks_at_impact_and_decays() {
+        let hit = HitSpec {
+            frame: 472,
+            sfx: crate::spec::HitSfxSpec {
+                file: "punch.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: crate::spec::HitVfxSpec {
+                flash: true,
+                ring: false,
+                speed_lines: false,
+                anchor: [540.0, 980.0],
+            },
+        };
+        // Puncak DI frame impact, bukan 1f sesudahnya.
+        assert!((hit_flash_opacity(&hit, 472) - 0.55).abs() < 1e-9);
+        assert!((hit_flash_opacity(&hit, 476) - 0.275).abs() < 1e-9);
+        assert_eq!(hit_flash_opacity(&hit, 480), 0.0);
+        assert_eq!(hit_flash_opacity(&hit, 471), 0.0);
+        // Flash mati -> selalu 0.
+        let mut off = hit.clone();
+        off.vfx.flash = false;
+        assert_eq!(hit_flash_opacity(&off, 472), 0.0);
+    }
+
+    #[test]
+    fn hit_ring_expands_and_fades() {
+        let hit = HitSpec {
+            frame: 472,
+            sfx: crate::spec::HitSfxSpec {
+                file: "punch.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: crate::spec::HitVfxSpec {
+                flash: false,
+                ring: true,
+                speed_lines: false,
+                anchor: [540.0, 980.0],
+            },
+        };
+        let (r0, o0) = hit_ring_state(&hit, 472).unwrap();
+        assert!((r0 - 30.0).abs() < 1e-9);
+        assert!((o0 - 0.9).abs() < 1e-9);
+        let (r6, o6) = hit_ring_state(&hit, 478).unwrap();
+        assert!((r6 - 75.0).abs() < 1e-9);
+        assert!((o6 - 0.45).abs() < 1e-9);
+        assert!(hit_ring_state(&hit, 484).is_none());
+        assert!(hit_ring_state(&hit, 471).is_none());
+    }
+
+    #[test]
+    fn hit_speed_lines_expand_and_fade() {
+        let hit = HitSpec {
+            frame: 472,
+            sfx: crate::spec::HitSfxSpec {
+                file: "punch.wav".into(),
+                gain_db: -3.0,
+            },
+            vfx: crate::spec::HitVfxSpec {
+                flash: false,
+                ring: false,
+                speed_lines: true,
+                anchor: [540.0, 980.0],
+            },
+        };
+        let (r0, o0) = hit_speed_lines_state(&hit, 472).unwrap();
+        assert!((r0 - 60.0).abs() < 1e-9);
+        assert!((o0 - 0.9).abs() < 1e-9);
+        let (r4, o4) = hit_speed_lines_state(&hit, 476).unwrap();
+        assert!((r4 - 120.0).abs() < 1e-9);
+        assert!((o4 - 0.45).abs() < 1e-9);
+        assert!(hit_speed_lines_state(&hit, 480).is_none());
+    }
+
     #[test]
     fn segment_scene_wires_speed_to_gameplay_only() {
         let base = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
