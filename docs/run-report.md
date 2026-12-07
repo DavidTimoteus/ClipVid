@@ -1,6 +1,6 @@
 # Run report (P-4) — `work/runs/<run-id>/report.json`
 
-Setiap `clip render` / `clip gates` / `clip thumbnail` yang nyata menulis
+Setiap `clip render` / `clip gates` yang nyata menulis
 satu laporan JSON. Ditulis dari `crates/clipvid-cli/src/bin/clip.rs`
 (melalui `run_report.rs`) — penulisan tidak pernah mengubah exit code
 perintah (best-effort; gagal menulis → satu baris warning ke stderr).
@@ -17,12 +17,12 @@ menulis laporan.
 | Field | Isi | Bila tidak terukur |
 |---|---|---|
 | `run_id` | ID run | — |
-| `command` | render / gates / thumbnail (atau subcommand fframes: frame, strip, …) | — |
+| `command` | render / gates (atau subcommand fframes: frame, strip, …) | — |
 | `started_utc` | Waktu mulai (UTC, ISO) | `null` |
 | `spec` | Path spec seperti diberikan | `null` |
 | `spec_sha256` | sha256sum file spec | `null` |
 | `video_hash` | Render: hash stream video output (muxer md5 ffmpeg). Gates: `render_md5` dari gates_report.json (= md5 file render) | `null` |
-| `audio_hash` | Render: hash stream audio output (muxer md5 ffmpeg) | `null` (gates/thumbnail tidak mengukur audio) |
+| `audio_hash` | Render: hash stream audio output (muxer md5 ffmpeg) | `null` (gates tidak mengukur audio) |
 | `binary_md5` | md5 `target/release/clip` yang sedang jalan | `null` |
 | `git_rev` | `git rev-parse HEAD` saat build (build.rs) | `null` (workspace ini bukan checkout git — di-upload via API) |
 | `fframes_rev` | Rev commit fframes dari `Cargo.lock` (build.rs) | `null` |
@@ -33,8 +33,8 @@ menulis laporan.
 | `stage_seconds` | Waktu per tahap (decode/audio/render/encode/mux) | **Selalu `null` sampai tracing (§7.2) mendarat** — engine belum mengeksposnya |
 | `peak_rss_mb` | VmHWM proses `clip` sendiri (`/proc/self/status`, Linux) — proses anak ffmpeg TIDAK termasuk | `null` |
 | `success` | Exit code perintah 0 atau bukan | — |
-| `output` | `{path, md5, ffprobe}` file output (ffprobe JSON lengkap) | `null` (thumbnail: path tidak ditebak — lihat `extra.note`) |
-| `extra` | Per perintah: gates → `verdict/gates_pass/gates_total/outdir`; thumbnail → `note`; render → (kosong) | `{}` |
+| `output` | `{path, md5, ffprobe}` file output (ffprobe JSON lengkap) | `null` |
+| `extra` | Per perintah: gates → `verdict/gates_pass/gates_total/outdir`; render → (kosong) | `{}` |
 
 ## Prinsip kejujuran
 

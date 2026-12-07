@@ -263,7 +263,6 @@ ClipVid/
 │   ├── clipvid-spec/
 │   ├── clipvid-core/
 │   ├── clipvid-gates/
-│   ├── clipvid-thumbnail/
 │   └── clipvid-cli/
 ├── schemas/
 ├── clips/

@@ -1,11 +1,10 @@
-# clipvid-cli — binary `clip` (render + gates + thumbnail)
+# clipvid-cli — binary `clip` (render + gates)
 
-Binary produksi ClipVid. **Pertama kalinya render + gates + thumbnail
-ketiganya native dalam satu binary** (sebelum workspace: produksi 5a =
-gates Python + thumbnail native; 5b = gates native + thumbnail Python).
+Binary produksi ClipVid. **Render + gates native dalam satu binary**
+(sebelum workspace: produksi 5a = gates Python; 5b = gates native).
 
 Sumber: bin dari `fase5b-gates/src/bin/clip.rs`; wrapper = gabungan fase5a
-(thumbnail native) + fase5b (gates native) — lihat `src/wrapper.rs`.
+(gates Python) + fase5b (gates native) — lihat `src/wrapper.rs`.
 
 ## Perintah
 
@@ -14,10 +13,9 @@ clip --spec <clip.json> render [RANGE] [-o out.mp4]   # render klip
 clip --spec <clip.json> frame / strip / inspect / timeline
 clip --spec <clip.json> audio analyze
 clip gates --spec <gates-spec.json> [--gates-native G1,...]  # 11 gerbang
-clip thumbnail --spec <thumbnail.json>                       # set thumbnail
 ```
 
-`gates` / `thumbnail` HARUS jadi argumen pertama; bila bukan, perintah
+`gates` HARUS jadi argumen pertama; bila bukan, perintah
 diteruskan ke `clipvid::run_cli()` (perilaku render template Fase 3).
 
 ## Build / test

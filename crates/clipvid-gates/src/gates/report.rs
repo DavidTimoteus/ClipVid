@@ -58,7 +58,7 @@ pub struct GateResult {
 /// Laporan lengkap `gates_report.json` (satu run `clip gates`).
 /// `results` berurutan ALL_GATES; `verdict` = "PASS" bila semua PASS.
 /// Field `schema` versi TIDAK ada di laporan ini — versioning skema hanya
-/// untuk spec INPUT (clip/gates/thumbnail); laporan output berversi lewat
+/// untuk spec INPUT (clip/gates); laporan output berversi lewat
 /// `clip` + `git_rev` di run report (lihat `schemas/README.md`).
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 pub struct GatesReport {

@@ -1,7 +1,7 @@
 # ClipVid — Super Engine Rust untuk Motion Klip
 
 Satu engine render klip berbahasa Rust (di atas fframes): satu klip = satu
-`clip.json` bertipe → render native → audit 11 gerbang → thumbnail set HD —
+`clip.json` bertipe → render native → audit 11 gerbang —
 tanpa browser, tanpa Chrome.
 
 **⭐ Engine utama Motion Klip — GO Boss 5 Des 2026 23:09 WIB** ("Udah pas, GO
@@ -23,9 +23,6 @@ cargo build --release -p clipvid-cli        # binary: target/release/clip
 
 # Audit 11 gerbang (native Rust)
 ./target/release/clip gates --spec <gates-spec.json> --gates-native G1,G2,G3,G4,G5,G6,G6b,G7,G8,G9,G10
-
-# Thumbnail set HD (cutout + Real-ESRGAN + GFPGAN, native Rust)
-./target/release/clip thumbnail --spec <thumbnail.json>
 ```
 
 Output: 1080×1920 60fps, −14 LUFS / TP ≤ −1 dBTP, outro 4 dtk.
@@ -36,12 +33,11 @@ Satu klip = satu `clip.json` (lihat contoh di
 
 | Path | Isi |
 |---|---|
-| `crates/` | Workspace Cargo — 5 crate (satu sumber kebenaran, audit §4.3) |
+| `crates/` | Workspace Cargo — 4 crate (satu sumber kebenaran, audit §4.3) |
 | `crates/clipvid-spec/` | Format `clip.json` + validasi (tanpa fframes — kunci CI gratis) |
 | `crates/clipvid/` | Builder video: Facecam, WordCaptions, HitVfx, audio (Bt709/48 kHz) |
 | `crates/clipvid-gates/` | 11 gerbang audit native Rust (`clip gates`) |
-| `crates/clipvid-thumbnail/` | Pipeline thumbnail native (`clip thumbnail`) |
-| `crates/clipvid-cli/` | Binary `clip`: render + gates + thumbnail |
+| `crates/clipvid-cli/` | Binary `clip`: render + gates |
 | `PRD.md`, `design.md` | Persyaratan + arsitektur |
 | `docs/roadmap.md` | Status fase terkini (pengganti `RENCANA.md`) |
 | `docs/build.md`, `docs/fframes-fork.md`, `PATCH_WIRING.md` | Build yang bisa diulang (fork fframes, patch ffmpeg-sys) |
@@ -64,8 +60,7 @@ report identik** (terbukti parity workspace 6 Des 2026: Nyolong 1014/1014,
 Nenek 1458/1458 frame vs produksi fase5e, gates 11/11 identik). Render ulang
 penuh bisa beda puluhan frame (56/1014 di satu uji ulang — noise kuantisasi
 x264, PSNR ~51 dB, konten identik di mata), jadi "deterministik" dinilai
-dengan toleransi PSNR, bukan md5 file MP4. Md5 thumbnail PNG re-run
-identik = syarat tetap. Md5 file MP4 penuh = bonus, bukan syarat.
+dengan toleransi PSNR, bukan md5 file MP4. Md5 file MP4 penuh = bonus, bukan syarat.
 
 ## Lisensi
 

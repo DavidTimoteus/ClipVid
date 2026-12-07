@@ -5,7 +5,7 @@ bukan ditulis manual — lihat `schemas/README.md` (kanonis: daftar file,
 cara regenerate, kebijakan versioning `schema`).
 
 - **Generate:** `bash scripts/gen-schemas.sh` (test `gen_schemas` di
-  `clipvid-spec`, `clipvid-gates`, `clipvid-thumbnail`).
+  `clipvid-spec`, `clipvid-gates`).
 - **Validasi spec nyata + negatif:** `python3 scripts/validate-schemas.py`.
 - **Versi saat ini: 1** (spec tanpa field `schema` = v1). Loader saat ini
   mengabaikan `schema` — penolakan versi tak dikenal + `clip migrate`

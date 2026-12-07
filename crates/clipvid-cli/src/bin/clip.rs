@@ -7,7 +7,6 @@
 //! ```bash
 //! clip gates --spec <gates-spec.json> [--out <dir>] [--gates G1,G2]
 //! clip gates --spec <gates-spec.json> --gates-native G6,G3,G10,G8,G6b,G9
-//! clip thumbnail --spec <thumbnail.json>
 //! clip migrate <clip.json> [--force]
 //! clip review --spec <clip.json> --render <render.mp4> --gates-spec <gates-spec.json> [--out <dir>]
 //! clip init --vod <vod.mp4> --vtt <captions.vtt> --window A..B --output <clip.json>
@@ -18,12 +17,12 @@
 //! Perintah fframes: `render [RANGE] [-o out.mp4]`, `frame`, `strip`,
 //! `inspect`, `audio analyze`, `timeline` (lihat `clip --help`).
 //!
-//! `gates` / `thumbnail` / `migrate` / `review` / `init` / `hits` HARUS
+//! `gates` / `migrate` / `review` / `init` / `hits` HARUS
 //! jadi argumen pertama; bila bukan, perintah diteruskan ke
 //! `clipvid::run_cli()` seperti template Fase 3 (perilaku render tidak
 //! berubah).
 //!
-//! P-4 run report: setiap `render` / `gates` / `thumbnail` / `review`
+//! P-4 run report: setiap `render` / `gates` / `review`
 //! yang nyata menulis `work/runs/<run-id>/report.json` (lihat
 //! `run_report`). Penulisan laporan tidak pernah mengubah exit code.
 
@@ -50,7 +49,6 @@ fn main() -> ExitCode {
     let command = args.get(1).map(|s| s.as_str()).unwrap_or("");
     let (cmd_name, code) = match command {
         "gates" => ("gates", clipvid_cli::wrapper::run_gates(&args[2..])),
-        "thumbnail" => ("thumbnail", clipvid_cli::wrapper::run_thumbnail(&args[2..])),
         "migrate" => ("migrate", clipvid_cli::wrapper::run_migrate(&args[2..])),
         "review" => ("review", clipvid_cli::review::run_review(&args[2..])),
         "init" => ("init", clipvid_cli::init::run_init(&args[2..])),

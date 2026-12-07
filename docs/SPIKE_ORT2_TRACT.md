@@ -1,3 +1,11 @@
+> **CATATAN 7 Des 2026 — modul thumbnail DIPINDAH dari ClipVid ke ThumbClip (keputusan Boss 09:19 WIB).**
+> Dokumen ini diselamatkan dari `crates/clipvid-thumbnail/` saat penghapusan modul thumbnail dari ClipVid.
+> Temuan spike tetap berlaku buat ThumbClip: tract DITOLAK (2,16–2,99× lebih lambat dari jalur ORT),
+> ort 2.x terbukti jalan dengan dylib 1.32.0. Keputusan migrasi ke ort 2.0.0-rc.15 di dokumen ini
+> SUDAH TIDAK BERLAKU — Boss memilih revert ke vendor ort 1.16.3 (09:12 WIB), lalu memisahkan
+> thumbnail dari ClipVid sepenuhnya (09:19 WIB). Pilihan ort 1.16.3 vs 2.x untuk ThumbClip
+> diputuskan terpisah.
+
 # Spike §8.7 — ort 2.x vs tract (Minggu 5-D, 7 Des 2026)
 
 Keputusan: **tract DITOLAK, pipeline thumbnail migrasi ke `ort` 2.0.0-rc.15.**

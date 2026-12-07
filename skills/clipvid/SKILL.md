@@ -5,13 +5,13 @@ description: >-
   ClipVid — the Rust super engine (fframes core + Remotion clip knowledge +
   HyperFrames orchestration). Use whenever the user wants a clip built,
   rendered, audited or fixed with ClipVid, or asks about the ClipVid spec
-  format, template, components, audit gates, or HD thumbnails. Covers one
+  format, template, components, or audit gates. Covers one
   clip = one clip.json (validated JSON spec), the generic template crate,
   facecam PiP with torn-cut border, word captions from real VTT, per-hit
   SFX/VFX, BGM ducking, -14 LUFS loudness, the 11-gate native audit suite
-  (`clip gates`), and native HD thumbnails (`clip thumbnail`, 22/22 audit).
-  Does NOT cover YouTube upload, Drive save, or source download — those
-  stay outside the engine (see §8).
+  (`clip gates`).
+  Does NOT cover YouTube upload, Drive save, source download, or HD thumbnails —
+  thumbnails are built by ThumbClip, a separate engine (see §7).
 ---
 
 # Making Motion Klip clips with ClipVid
@@ -24,8 +24,8 @@ builder does not have yet (then add the component first, see §6).
 
 **Satu workspace, satu binary** (roadmap terpadu, 6 Des 2026): repo root
 `~/workspace/motion-klip/super-engine-rust/` — workspace Cargo dengan
-5 crate di `crates/`: `clipvid-spec`, `clipvid`, `clipvid-gates`,
-`clipvid-thumbnail`, `clipvid-cli`. Binary produksi: `target/release/clip`.
+4 crate di `crates/`: `clipvid-spec`, `clipvid`, `clipvid-gates`,
+`clipvid-cli`. Binary produksi: `target/release/clip`.
 Folder `fase*/` adalah RIWAYAT BEKU — jangan build dari sana, jangan
 salin perbaikan ke sana. Skill lama `fase3-skill/SKILL.md` sudah USANG
 (path template + gates Python sebagai jalur utama); skill ini yang berlaku.
@@ -114,7 +114,7 @@ New clip:
    jendela yang dibutuhkan (metode Moni) lalu build ulang. Pesan
    penolakan menyebut angka estimasi + workaround-nya.
 6. **Full render**: `$B render -o out/<klip>.mp4` (Nyolong 16.9 s ≈ 4.5 min).
-   Setiap render/gates/thumbnail menulis run report
+   Setiap render/gates menulis run report
    `work/runs/<run-id>/report.json` (P-4): spec_sha256, video/audio hash,
    binary md5, git/fframes rev, rustc, range, frames, wall time, peak RSS,
    output md5 + ffprobe. Field yang tidak terukur = `null`, bukan tebakan.
@@ -255,7 +255,7 @@ punya margin, hanya band. Detail per gerbang: `references/gates.md`.
 
 Profiles `smoke / preview / review / final` (from HyperFrames): smoke =
 short range renders for structure checks; final = full render. Every
-`render` / `gates` / `thumbnail` writes `work/runs/<run-id>/report.json`
+`render` / `gates` writes `work/runs/<run-id>/report.json`
 (P-4) — spec_sha256, video/audio hash, binary md5, git/fframes rev,
 rustc, range, frames, wall time, peak RSS, output md5 + ffprobe; field
 yang tidak terukur = `null`. Fail fast: invalid spec / missing media /
@@ -263,28 +263,16 @@ disk < 2 GB / RAM tidak cukup (P-7 preflight) = clear error before
 rendering, not halfway. Never run a render together with Whisper or
 another render/benchmark on the same CPU.
 
-## 7. Thumbnail (native Rust, `clip thumbnail`)
+## 7. Thumbnail — DIPINDAH ke ThumbClip (7 Des 2026)
 
-```bash
-./target/release/clip thumbnail --spec clips/<nama>/thumbnail.json
-# Preflight: venv + model ONNX + semua aset + md5 aset HD dicek dulu
-# (fail-fast bila hilang). Tahap upscale = PINNED ARTIFACT, bukan
-# re-eksekusi — GFPGAN PyTorch tidak deterministik (2 run → PSNR
-# 54,80 dB antar-run); aset HD yang sudah tervalidasi dipakai ulang
-# dengan md5 tercatat, supaya md5 output tetap identik.
-```
+Modul thumbnail (`clip thumbnail`) **bukan lagi bagian ClipVid** (keputusan Boss 7 Des 2026) —
+mesin thumbnail kini berdiri sendiri sebagai ThumbClip. `clip` tidak lagi punya subcommand
+`thumbnail`; jangan coba memakainya.
 
-- `thumbnail.json`: spec per klip (aset facecam/gameplay, teks strip,
-  kontrol, geometri 3 format: 9:16 / 16:9 / 3:4 — plus 2:3 untuk Shorts,
-  lihat `ATURAN_THUMBNAIL.md` + safe-zone).
-- Models (ONNX, hash tercatat): U2Net cutout, Real-ESRGAN upscale,
-  GFPGAN face restore, RetinaFace, ParseNet. `ort` 1.16.3 di-vendor
-  (di-yank dari crates.io).
-- **GFPGAN deterministik**: `randomize_noise=False` (fixed noise) —
-  TERBUKTI bit-identik antar-run. Opsi `weight` GFPGAN = no-op
-  (tidak berpengaruh ke output, jangan diutak-atik).
-- Verifikasi: audit 22/22 + SSIM >0,999 vs jalur Python (blind test 5c).
-  Output: 3 format HD (9:16, 16:9, 3:4) + 2:3 Shorts.
+Yang tetap di ClipVid: pilihan thumbnail akhir sebagai metadata di `clip.json` (field yang
+tidak boleh ditebak — lihat `clip init`), bukan build. Build thumbnail-nya (cutout + Real-ESRGAN
++ GFPGAN, 3 format + 2:3, audit 22/22) dikerjakan ThumbClip — aturan thumbnail + safe-zone
+tetap di `ATURAN_THUMBNAIL.md`.
 
 ## 8. Commands (`clip`, satu binary)
 
@@ -300,7 +288,6 @@ another render/benchmark on the same CPU.
 | `audio analyze` | Ukur mix audio | ✅ produksi |
 | `preview` | Play realtime (butuh GPU window) | ⚠️ tidak di VM |
 | `gates --spec … [--gates-native …]` | Audit 11 gerbang native | ✅ produksi |
-| `thumbnail --spec …` | Thumbnail native 3 format + 2:3 | ✅ produksi |
 | `init` | Draf clip.json dari VOD+VTT+jendela | 🔜 roadmap Minggu 4–5 — BELUM ADA, jangan pakai |
 | `review` | Preview 480p + contact sheet + gates md | 🔜 roadmap Minggu 4–5 — BELUM ADA, jangan pakai |
 | `migrate` | Migrasi schema clip.json v1→v2 | 🔜 roadmap Minggu 4–5 — BELUM ADA, jangan pakai |

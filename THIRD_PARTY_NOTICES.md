@@ -52,6 +52,10 @@ harus didistribusikan di bawah GPL-3.0-or-later.
 
 ### 2.2 ort — 1.16.3 (vendored, yanked)
 
+> **CATATAN 7 Des 2026:** salinan vendor di `crates/clipvid-thumbnail/vendor/` DIHAPUS bersama
+> modul thumbnail (pindah ke ThumbClip, mesin mandiri). Salinan di `fase5c-thumbnail/vendor/`
+> tetap ada sebagai riwayat beku. Rencana migrasi ort 2.x kini urusan ThumbClip.
+
 - **Lisensi: MIT/Apache-2.0** — terverifikasi dari `license` field di
   `vendor/ort-1.16.3/Cargo.toml` (`license = "MIT/Apache-2.0"`) di
   `fase5c-thumbnail/vendor/ort-1.16.3/`.
@@ -69,9 +73,9 @@ harus didistribusikan di bawah GPL-3.0-or-later.
   download binary ORT 1.16 dari GitHub saat build; dylib dimuat runtime
   via `ORT_DYLIB_PATH`. Dylib ONNX Runtime itu sendiri **tidak ada di repo**;
   lisensinya tidak diverifikasi di sini.
-- **Rencana migrasi:** migrasi ke **ort 2.x** (jalur stabil) saat keputusan
-  Boss Q5 yang mem-pin `ort` 1.16.3 dicabut/diperbarui. Sampai saat itu,
-  tetap di 1.16.3 vendored. Alasan pin: keputusan Boss Q5 (bukan RC 2.0).
+- **Rencana migrasi:** migrasi ke **ort 2.x** (jalur stabil) kini diputuskan di ThumbClip,
+  bukan di ClipVid. Keputusan Boss Q5 (pin 1.16.3) sudah tidak berlaku di ClipVid sejak
+  modul thumbnail dipindah 7 Des 2026.
 
 ### 2.3 facexlib 0.3.0 (lingkungan Python, bukan dependensi Rust)
 

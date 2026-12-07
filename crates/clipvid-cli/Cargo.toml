@@ -1,6 +1,6 @@
-# ClipVid CLI — binary `clip` (render + `clip gates` + `clip thumbnail`).
+# ClipVid CLI — binary `clip` (render + `clip gates`).
 # Sumber: bin dari fase5b-gates/src/bin/clip.rs; wrapper = gabungan
-# fase5a (thumbnail native) + fase5b (gates native) — lihat src/wrapper.rs.
+# fase5a (gates Python) + fase5b (gates native) — lihat src/wrapper.rs.
 
 [package]
 name = "clipvid-cli"

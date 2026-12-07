@@ -1,6 +1,6 @@
 //! ClipVid CLI — binary `clip`.
 //!
-//! `clip gates` / `clip thumbnail` / `clip migrate` ditangani `wrapper` (gabungan Fase 5a +
+//! `clip gates` / `clip migrate` ditangani `wrapper` (gabungan Fase 5a +
 //! Fase 5b); `clip review` / `clip init` / `clip hits suggest` ditangani modulnya
 //! masing-masing (Minggu 4, roadmap §9.1–§9.3); `clip render --audio-only`
 //! ditangani `audio_only` (§9.4, Minggu 5-C); selain itu perintah diteruskan ke

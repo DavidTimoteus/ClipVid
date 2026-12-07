@@ -13,13 +13,12 @@ Diperbarui: **6 Des 2026** (migrasi workspace + parity LOLOS).
   terpenuhi: Bintang 4 v2 tayang PUBLIC 6 Des 08:57 WIB.
   HyperFrames/Remotion = jalur lama (lihat `legacy/hyperframes/`).
 - **Fase 0–5e: SEMUA GO.** Fase 5e (Bt709 + 48 kHz) GO Boss 5 Des 11:22 WIB.
-  Thumbnail native (`clip thumbnail`) GO PENUH 5 Des 21:06 WIB (PSNR 54–55 dB,
-  SSIM 0,999+, audit 22/22). Gerbang native (`clip gates`) 11/11.
+  Thumbnail native DIPINDAH ke ThumbClip 7 Des 2026 (keputusan Boss) — bukan
+  lagi bagian ClipVid. Gerbang native (`clip gates`) 11/11.
 - **Workspace tunggal (P1 audit §4.3): SELESAI 6 Des 2026** — commit
-  `94232c48`. Satu `Cargo.toml` workspace, 5 crate di `crates/`:
-  `clipvid-spec`, `clipvid`, `clipvid-gates`, `clipvid-thumbnail`,
-  `clipvid-cli` (binary `clip`: render + gates + thumbnail native sekaligus —
-  pertama kalinya ketiganya native dalam satu binary).
+  `94232c48`. Satu `Cargo.toml` workspace, 4 crate di `crates/`:
+  `clipvid-spec`, `clipvid`, `clipvid-gates`,
+  `clipvid-cli` (binary `clip`: render + gates native sekaligus).
 - **Parity workspace vs produksi fase5e: LOLOS 6 Des 2026**
   (`work/parity/FRAME_PARITY.md`) — Nyolong 1014/1014 frame pixel-identik,
   Nenek 1458/1458 frame pixel-identik, gates 11/11 PASS identik di kedua sisi.

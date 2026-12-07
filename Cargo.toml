@@ -5,7 +5,6 @@
 # - clipvid: lib + components fase5e (Bt709/48kHz) via salinan fase5b-gates
 #   (kode render IDENTIK dengan 5e — hanya beda komentar + mod gates/wrapper)
 # - clipvid-gates: fase5b-gates/src/gates (11 gerbang native)
-# - clipvid-thumbnail: fase5c-thumbnail (vendor/ort ikut; models/ symlink)
 # - clipvid-cli: bin clip dari fase5a-wrapper + integrasi 5c, DIGABUNG
 #   dengan wrapper gates-native fase5b (lihat crates/clipvid-cli/src/wrapper.rs)
 #
@@ -26,17 +25,8 @@ members = [
     "crates/clipvid-spec",
     "crates/clipvid",
     "crates/clipvid-gates",
-    "crates/clipvid-thumbnail",
     "crates/clipvid-cli",
 ]
-# CATATAN 6 Des 2026: path dep ort di dalam root workspace OTOMATIS jadi
-# member workspace oleh cargo (cargo 1.100) — `exclude` di sini TIDAK
-# memblokir auto-inclusion itu (hanya memengaruhi glob `members`).
-# Akibatnya `cargo test` ikut membangun test integrasi ort; 3 file yang
-# butuh feature `download` sudah DIHAPUS dari vendor copy (lihat
-# crates/clipvid-thumbnail/VENDOR.md § Patch vendor) sehingga
-# `cargo test` polos jalan. JANGAN tambah `[workspace]` kosong di
-# Cargo.toml ort — cargo menolak ("multiple workspace roots").
 
 [workspace.package]
 edition = "2024"
@@ -48,10 +38,10 @@ fframes = { git = "https://github.com/DavidTimoteus/fframes", rev = "31946bc87f2
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # JSON Schema dari tipe Rust (roadmap §6, 7 Des 2026): derive JsonSchema di
-# clipvid-spec / clipvid-gates / clipvid-thumbnail; generator = test
-# `gen_schemas` tiap crate -> schemas/*.schema.json. Pin eksak (=1.2.3):
-# schemars 1.x butuh serde ^1.0.219 — cocok dengan pin serde =1.0.220
-# clipvid-thumbnail; JANGAN naikkan tanpa cek pin itu dulu.
+# clipvid-spec / clipvid-gates; generator = test `gen_schemas` tiap crate
+# -> schemas/*.schema.json. Pin eksak (=1.2.3): schemars 1.x butuh
+# serde ^1.0.219 — cocok dengan pin serde =1.0.220; JANGAN naikkan tanpa
+# cek pin itu dulu.
 schemars = { version = "=1.2.3" }
 insta = { version = "1", features = ["json"] }
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }

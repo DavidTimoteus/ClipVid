@@ -1,6 +1,6 @@
 //! P-4 run report (roadmap terpadu §7.2 + audit §10A).
 //!
-//! Setiap `clip render` / `clip gates` / `clip thumbnail` / `clip review` /
+//! Setiap `clip render` / `clip gates` / `clip review` /
 //! `clip hits suggest` yang nyata menulis satu `work/runs/<run-id>/report.json`
 //! (relatif terhadap CWD saat `clip` dijalankan — sama seperti `--out` gates
 //! yang relatif terhadap CWD). `clip init` TIDAK menulis run report (tidak
@@ -11,7 +11,7 @@
 //! - `stage_seconds` selalu `null` sampai tracing (§7.2) mendarat — engine
 //!   belum mengekspos waktu per tahap (decode/audio/render/encode/mux).
 //! - `audio_hash` hanya diisi untuk `render` (hash stream audio output);
-//!   untuk `gates`/`thumbnail` nilainya `null` (run itu tidak mengukur audio).
+//!   untuk `gates` nilainya `null` (run itu tidak mengukur audio).
 //! - `git_rev`/`fframes_rev`/`rustc` berasal dari env var compile-time
 //!   (lihat `build.rs`); "unknown" di build → `null` di laporan.
 //! - `output.ffprobe` hanya bila `ffprobe` ada dan sukses.
@@ -152,7 +152,7 @@ fn opt_env(v: &str) -> Value {
 }
 
 /// Tulis run report untuk satu eksekusi `clip`.
-/// - `command`: "render" | "gates" | "thumbnail".
+/// - `command`: "render" | "gates".
 /// - `args`: argv lengkap (argv[0] = binary).
 /// - `t0`: Instant saat perintah mulai.
 /// - `code`: exit code perintah (hanya dipakai untuk field `success`).
@@ -322,18 +322,6 @@ fn write_run_report_inner(
                 extra.insert("outdir".into(), Value::String(od));
             }
         }
-        "thumbnail" => {
-            // Output thumbnail = PNG per format; bentuknya tergantung spec,
-            // jadi laporan hanya mencatat spec + catatan ini (bukan menebak
-            // path file). Lihat juga gates_report.md thumbnail bila ada.
-            extra.insert(
-                "note".into(),
-                Value::String(
-                    "thumbnail outputs are PNG files per format; paths live in the thumbnail spec, not guessed here"
-                        .into(),
-                ),
-            );
-        }
         "review" => {
             // Output review = review.json di --out (bila --out diberikan;
             // tanpa --out, outdir dihitung review dari render + timestamp
@@ -458,7 +446,7 @@ pub fn is_real_work(command: &str, args: &[String]) -> bool {
         return false;
     }
     match command {
-        "gates" | "thumbnail" => flag_value(args, "--spec").is_some(),
+        "gates" => flag_value(args, "--spec").is_some(),
         // render: jalur fframes — butuh --spec.
         _ => flag_value(args, "--spec").is_some(),
     }

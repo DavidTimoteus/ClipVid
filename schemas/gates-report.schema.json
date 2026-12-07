@@ -64,7 +64,7 @@
   },
   "$id": "https://raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/gates-report.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "description": "Laporan lengkap `gates_report.json` (satu run `clip gates`).\n`results` berurutan ALL_GATES; `verdict` = \"PASS\" bila semua PASS.\nField `schema` versi TIDAK ada di laporan ini — versioning skema hanya\nuntuk spec INPUT (clip/gates/thumbnail); laporan output berversi lewat\n`clip` + `git_rev` di run report (lihat `schemas/README.md`).",
+  "description": "Laporan lengkap `gates_report.json` (satu run `clip gates`).\n`results` berurutan ALL_GATES; `verdict` = \"PASS\" bila semua PASS.\nField `schema` versi TIDAK ada di laporan ini — versioning skema hanya\nuntuk spec INPUT (clip/gates); laporan output berversi lewat\n`clip` + `git_rev` di run report (lihat `schemas/README.md`).",
   "properties": {
     "clip": {
       "type": "string"

@@ -20,15 +20,11 @@ Yang divalidasi (per file: PASS/FAIL + alasan):
   gates-report:
     - fase5e/work/gates_nyolong_5e/gates_report.json
     - fase5e/work/gates_nenek_5e/gates_report.json
-  thumbnail-spec:
-    - crates/clipvid-thumbnail/thumbnail_kartu_v4.json
-    - fase5c-thumbnail/thumbnail_kartu_v4_native.json
 
 Kasus negatif (semuanya HARUS ditolak schema):
   N1 clip tanpa field wajib `clip`
   N2 clip dengan `fps` bertipe string (bukan integer)
   N3 gates-report tanpa field wajib `verdict`
-  N4 thumbnail tanpa field wajib `formats`
 
 Exit code 0 bila semua positif PASS + semua negatif ditolak; 1 bila ada
 yang menyimpang. TIDAK menyentuh folder fase* (hanya baca).
@@ -64,10 +60,6 @@ CASES = {
     "gates-report.schema.json": [
         "fase5e/work/gates_nyolong_5e/gates_report.json",
         "fase5e/work/gates_nenek_5e/gates_report.json",
-    ],
-    "thumbnail-spec.schema.json": [
-        "crates/clipvid-thumbnail/thumbnail_kartu_v4.json",
-        "fase5c-thumbnail/thumbnail_kartu_v4_native.json",
     ],
 }
 
@@ -116,17 +108,10 @@ def main():
     n3 = copy.deepcopy(base_report)
     del n3["verdict"]
 
-    base_thumb = json.loads(
-        (ROOT / "crates/clipvid-thumbnail/thumbnail_kartu_v4.json").read_text(encoding="utf-8")
-    )
-    n4 = copy.deepcopy(base_thumb)
-    del n4["formats"]
-
     for name, schema_name, doc in [
         ("N1 clip tanpa field wajib 'clip'", "clip-spec.schema.json", n1),
         ("N2 clip fps='60' (string)", "clip-spec.schema.json", n2),
         ("N3 gates-report tanpa 'verdict'", "gates-report.schema.json", n3),
-        ("N4 thumbnail tanpa 'formats'", "thumbnail-spec.schema.json", n4),
     ]:
         schema = load_schema(schema_name)
         validator = jsonschema.Draft202012Validator(schema)

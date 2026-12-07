@@ -89,7 +89,6 @@ ClipVid/                          # rename dari hyperframes-motion-klip
 │   ├── clipvid/                  # Video impl + komponen klip (Facecam, Captions, HitVfx) — dari fase5e
 │   ├── clipvid-spec/             # definisi spec + validasi + parser (Rust/JSON) — tanpa fframes, kunci CI gratis
 │   ├── clipvid-gates/            # 11 gerbang audit native Rust — dari fase5b-gates
-│   ├── clipvid-thumbnail/        # thumbnail native: cutout + upscale + GFPGAN + compositing — dari fase5c
 │   └── clipvid-cli/              # binary `clip`: render + gates + thumbnail — gabungan fase5a + 5b
 ├── templates/                    # ⏳ MASIH TARGET (belum diterapkan)
 │   └── clip/                     # template crate klip baru (cargo-generate / scaffold)

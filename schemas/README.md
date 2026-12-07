@@ -13,7 +13,6 @@ dsb.) memakainya untuk autocomplete + menangkap salah nama field sebelum
 | `captions-file.schema.json` | `clipvid-spec::CaptionsFile` | word-track `*_words.captions.json` |
 | `gates-spec.schema.json` | `clipvid-gates::gates::spec::GatesSpec` | spec audit (`clip gates --spec`) |
 | `gates-report.schema.json` | `clipvid-gates::gates::report::GatesReport` | `gates_report.json` (output) |
-| `thumbnail-spec.schema.json` | `clipvid-thumbnail::thumbnail_json::ThumbnailSpec` | `thumbnail.json` |
 
 Setiap file membawa `$schema` (draft 2020-12), `$id` kanonis
 (`raw.githubusercontent.com/DavidTimoteus/ClipVid/main/schemas/<file>`),
@@ -27,7 +26,6 @@ bash scripts/gen-schemas.sh
 # atau per crate:
 cargo test --release -p clipvid-spec --test gen_schemas
 cargo test --release -p clipvid-gates --test gen_schemas
-cargo test --release -p clipvid-thumbnail --test gen_schemas
 ```
 
 Generatornya adalah test `gen_schemas` di tiap crate (menulis + mengunci
@@ -53,7 +51,7 @@ Contoh (roadmap §6):
 
 - **`schema` (integer, opsional):** versi FORMAT file spec itu.
   **Versi saat ini = 2** untuk clip (konstanta `clipvid_spec::SCHEMA_VERSION`);
-  gates-spec dan thumbnail masih v1.
+  gates-spec masih v1.
   **Spec tanpa field `schema` dianggap v1** — semua spec produksi saat ini
   (Nyolong, Nenek, dst.) tidak punya field ini dan tetap valid.
   v2 hanya menambah `SegmentSpec.speed` (opsional, default 1.0) — spec v1
@@ -61,8 +59,6 @@ Contoh (roadmap §6):
 - **`$schema` (string, opsional):** URI skema JSON file itu — dipakai
   editor untuk autocomplete; loader mengabaikannya. Isinya boleh path
   relatif (`../../schemas/clip-spec.schema.json`) atau `$id` kanonis di atas.
-- **`version` di thumbnail.json BUKAN versi schema** — itu versi DESAIN
-  thumbnail (mis. `"v4"`). Versi format file thumbnail adalah `schema`.
 
 ## Kebijakan versioning
 
@@ -105,7 +101,7 @@ clip migrate clip.json --force  # tulis tanpa prompt (untuk skrip)
 
 JSON Schema hanya memeriksa **bentuk** (field ada, tipe benar, enum benar,
 field tak dikenal ditolak di clip-spec). Yang TIDAK bisa ditangkap schema
-dan tetap diperiksa `ClipSpec::validate` / validator gates / thumbnail:
+dan tetap diperiksa `ClipSpec::validate` / validator gates:
 
 - `end` < `start`, SFX di luar durasi, `voice_window` tumpang tindih,
   `total_frames` ≠ jumlah segmen + outro, file media tidak ada.
