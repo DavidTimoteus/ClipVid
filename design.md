@@ -77,7 +77,6 @@ ClipVid/                          # rename dari hyperframes-motion-klip
 ├── fase4-pilot/                  # pilot Nenek-Horor (SELESAI, GO 11/11, ~2,8x)
 ├── fase5a-wrapper/               # binary `clip`: clip gates + clip thumbnail (SELESAI, GO)
 ├── fase5b-gates/                 # 11 gerbang native Rust (SELESAI, GO PENUH)
-├── fase5c-thumbnail/             # thumbnail native: cutout + upscale + GFPGAN + compositing (SELESAI, GO PENUH)
 ├── fase5e/                       # Bt709 + 48 kHz + higiene build (SELESAI, GO Boss 11:22)
 │   ├── run_gates.py / run_gates.sh
 │   ├── gates/                    # G1-G10 + G6b (Python + ffmpeg)
