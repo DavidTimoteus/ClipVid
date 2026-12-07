@@ -11,7 +11,7 @@
 name = "clipvid-thumbnail"
 version.workspace = true
 edition = "2021"
-description = "Fase 5c Tahap 1 — port modul cutout u2net (rembg) ke Rust native via ort 1.16.3"
+description = "Fase 5c Tahap 1 — port modul cutout u2net (rembg) ke Rust native via ort 2.x"
 license = "MIT OR Apache-2.0"
 
 [lib]
@@ -35,20 +35,20 @@ name = "gfpgan"
 path = "src/bin/gfpgan.rs"
 
 [dependencies]
-# Keputusan Boss Q5 (5 Des 13:32 WIB): ort stabil 1.16.3, BUKAN 2.0.0-rc.
-# 1.16.0-1.16.3 YANKED di crates.io (5 Des 2026) -> di-vendor dari arsip resmi
-# crates.io, SHA-256 terverifikasi, lihat VENDOR.md. default-features=false +
-# load-dynamic: dylib dimuat runtime via ORT_DYLIB_PATH, tanpa download binary.
-# CATATAN 6 Des 2026: build script ort strategi "download" SUDAH MATI —
-# repo github.com/microsoft/onnxruntime di-private Microsoft sejak ~18 Nov
-# 2026 (releases + tgz 404). Build HARUS pakai ORT_STRATEGY=system (lihat
-# .cargo/config.toml di root workspace) — dengan load-dynamic, main() build
-# script tidak menjalankan apa pun bila strategi bukan "download", dan dylib
-# runtime (rembg-venv libonnxruntime.so.1.32.0, C API backward-compatible)
-# sudah dipakai 5c sejak awal. JANGAN kembalikan ke "download".
-ort = { path = "vendor/ort-1.16.3", default-features = false, features = ["load-dynamic"] }
-# ndarray 0.15 = versi yang dipakai ort 1.16.3 (feature ndarray). JANGAN paksa 0.16.
-ndarray = "=0.15.6"
+# Minggu 5-D (7 Des 2026, §8.7): ort 2.0.0-rc.15 — spike tract vs ORT
+# memutuskan tract KALAH (rasio waktu 2,16–2,99× jalur ORT pada ke-5 model,
+# kriteria ≤1,5×; tensor setara PSNR 108–162 dB, operator didukung setelah
+# konkretisasi bentuk input — lihat docs/roadmap.md §8.7 + laporan spike).
+# ort 2.x dari crates.io (registry, BUKAN path vendor): default-features=false
+# + load-dynamic — dylib dimuat runtime via ORT_DYLIB_PATH (1.32.0 rembg-venv,
+# terbukti jalan dengan rc.15 di spike). TANPA download binary: feature
+# download-binaries TIDAK aktif, jadi CDN pyke.io (403 dari VM ini) dan
+# github.com/microsoft/onnxruntime (404, repo di-private) tidak disentuh.
+# PERINGATAN: 2.0.0 masih RC (belum ada rilis stabil 2.x di crates.io);
+# vendor/ort-1.16.3 tetap ada di tree (tidak dipakai) sebagai fallback.
+# ndarray DILEPAS: ort 2.x membangun input dari tuple (bentuk, Vec<f32>),
+# bukan ndarray::Array — 3 pemakaian lama (lib/upscale/gfpgan) dihapus.
+ort = { version = "=2.0.0-rc.15", default-features = false, features = ["load-dynamic"] }
 # Pelajaran higiene 5e: default-features=false + png/jpeg saja (tanpa rav1e/exr/webp/tiff).
 image = { version = "=0.25.10", default-features = false, features = ["png", "jpeg"] }
 # Fase 5c Tahap 3 — compositing Kartu v4:

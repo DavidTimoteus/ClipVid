@@ -34,17 +34,20 @@
 //!    dilakukan di `inv(M) * dst` (terbukti: bilinear f64 + round-half-even
 //!    vs cv2 max|diff| 1, mean 3e-05, 0,007% piksel berubah).
 //!
-//! Batasan `ort` 1.16.3: hanya SATU `Environment` per proses. `GfpganSession`
-//! membuat satu Environment yang dipakai ketiga sesi model; CLI dan tes e2e
-//! mematuhi ini (satu sesi per proses).
+//! Batasan `ort` 2.x (Minggu 5-D): hanya SATU `Environment` per proses.
+//! `GfpganSession` membuat satu Environment yang dipakai ketiga sesi model;
+//! CLI dan tes e2e mematuhi ini (satu sesi per proses). `Session::run`
+//! butuh `&mut self`, jadi `detect`/`restore_face`/`parse_soft_mask`/
+//! `enhance` juga `&mut self`.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use image::RgbImage;
-use ndarray::{Array, CowArray};
-use ort::{Environment, GraphOptimizationLevel, LoggingLevel, Session, SessionBuilder, Value};
+use ort::environment::Environment;
+use ort::session::Session;
+use ort::value::Tensor;
 
 /// Template 5 titik FFHQ 512x512 (FaceRestoreHelper, template_3points=False).
 pub const FACE_TEMPLATE: [[f64; 2]; 5] = [
@@ -676,13 +679,13 @@ impl GfpganSession {
         model_path: &Path,
         intra_threads: i16,
     ) -> Result<Session, String> {
-        SessionBuilder::new(env)
+        Session::builder(env)
             .map_err(|e| format!("ort SessionBuilder: {e:?}"))?
-            .with_optimization_level(GraphOptimizationLevel::Level1)
+            .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level1)
             .map_err(|e| format!("ort optimization level: {e:?}"))?
-            .with_intra_threads(intra_threads)
+            .with_intra_threads(intra_threads as usize)
             .map_err(|e| format!("ort intra threads: {e:?}"))?
-            .with_model_from_file(model_path)
+            .commit_from_file(model_path)
             .map_err(|e| format!("ort load model {}: {e:?}", model_path.display()))
     }
 
@@ -690,11 +693,11 @@ impl GfpganSession {
     /// `retinaface_resnet50.onnx`, `parsenet.onnx`).
     pub fn new(models_dir: &Path, intra_threads: i16) -> Result<Self, String> {
         let t0 = Instant::now();
-        let env = Environment::builder()
+        let env = ort::environment::init()
             .with_name("clipvid-gfpgan")
-            .with_log_level(LoggingLevel::Warning)
             .build()
             .map_err(|e| format!("ort Environment: {e:?}"))?;
+        env.set_log_level(ort::logging::LogLevel::Warning);
         let env = Arc::new(env);
         let s_retina = Self::build_session(
             &env,
@@ -718,36 +721,26 @@ impl GfpganSession {
     /// Jalankan satu sesi ORT atas satu input NCHW f32; kembalikan semua
     /// output sebagai Vec f32 (flat) + bentuknya.
     fn run_ort(
-        session: &Session,
+        session: &mut Session,
         input_name: &str,
         input: Vec<f32>,
         shape: [usize; 4],
     ) -> Result<Vec<(Vec<i64>, Vec<f32>)>, String> {
-        let array = CowArray::from(
-            Array::from_shape_vec(
-                (shape[0], shape[1], shape[2], shape[3]),
-                input,
-            )
-            .map_err(|e| format!("input shape: {e}"))?
-            .into_dyn(),
-        );
-        let value = Value::from_array(session.allocator(), &array)
-            .map_err(|e| format!("ort input tensor: {e:?}"))?;
+        let tensor = Tensor::<f32>::from_array((
+            vec![shape[0] as i64, shape[1] as i64, shape[2] as i64, shape[3] as i64],
+            input,
+        ))
+        .map_err(|e| format!("ort input tensor: {e:?}"))?;
         let outputs = session
-            .run(vec![value])
+            .run(ort::inputs![tensor])
             .map_err(|e| format!("ort run: {e:?}"))?;
         let _ = input_name;
         let mut out = Vec::new();
-        for o in outputs {
-            let tensor = o
-                .try_extract::<f32>()
+        for (_name, o) in outputs {
+            let (shape, slice) = o
+                .try_extract_tensor::<f32>()
                 .map_err(|e| format!("ort extract: {e:?}"))?;
-            let view = tensor.view();
-            let view = &*view;
-            let shape_vec: Vec<i64> = view.shape().iter().map(|&d| d as i64).collect();
-            let slice = view
-                .as_slice()
-                .ok_or("ort output not contiguous")?;
+            let shape_vec: Vec<i64> = shape.iter().copied().collect();
             out.push((shape_vec, slice.to_vec()));
         }
         Ok(out)
@@ -755,20 +748,20 @@ impl GfpganSession {
 
     /// RetinaFace mentah: (bbox [1,N,4], conf [1,N,2], landmark [1,N,10]).
     fn retina_forward(
-        &self,
+        &mut self,
         input: Vec<f32>,
         width: u32,
         height: u32,
     ) -> Result<(Vec<[f32; 4]>, Vec<[f32; 2]>, Vec<[f32; 10]>), String> {
         let name = self
             .s_retina
-            .inputs
+            .inputs()
             .first()
-            .map(|i| i.name.clone())
+            .map(|i| i.name().to_string())
             .unwrap_or_else(|| "input".to_string());
         let _ = name;
         let outs = Self::run_ort(
-            &self.s_retina,
+            &mut self.s_retina,
             "input",
             input,
             [1, 3, height as usize, width as usize],
@@ -821,7 +814,7 @@ impl GfpganSession {
 
     /// Deteksi wajah (replikasi `RetinaFace.detect_faces`, conf 0,97,
     /// NMS 0,4, filter jarak mata 5 px). Input BGR uint8 gambar penuh.
-    pub fn detect(&self, bgr: &[u8], width: u32, height: u32) -> Result<Vec<Detection>, String> {
+    pub fn detect(&mut self, bgr: &[u8], width: u32, height: u32) -> Result<Vec<Detection>, String> {
         let n = (width * height) as usize;
         let mut input = vec![0f32; 3 * n];
         for p in 0..n {
@@ -878,10 +871,10 @@ impl GfpganSession {
 
     /// GFPGAN forward fixed-noise atas wajah aligned BGR 512x512.
     /// Keluar: restored BGR uint8 512x512.
-    pub fn restore_face(&self, aligned_bgr: &[u8]) -> Result<Vec<u8>, String> {
+    pub fn restore_face(&mut self, aligned_bgr: &[u8]) -> Result<Vec<u8>, String> {
         let input = normalize_bgr_to_rgb_chw(aligned_bgr, FACE_SIZE, FACE_SIZE);
         let outs = Self::run_ort(
-            &self.s_gfpgan,
+            &mut self.s_gfpgan,
             "input",
             input,
             [1, 3, 512, 512],
@@ -894,10 +887,10 @@ impl GfpganSession {
     }
 
     /// ParseNet -> (argmax 512x512, soft mask f32 512x512).
-    pub fn parse_soft_mask(&self, restored_bgr: &[u8]) -> Result<(Vec<u8>, Vec<f32>), String> {
+    pub fn parse_soft_mask(&mut self, restored_bgr: &[u8]) -> Result<(Vec<u8>, Vec<f32>), String> {
         let input = normalize_bgr_to_rgb_chw(restored_bgr, FACE_SIZE, FACE_SIZE);
         let outs = Self::run_ort(
-            &self.s_parse,
+            &mut self.s_parse,
             "input",
             input,
             [1, 3, 512, 512],
@@ -951,7 +944,7 @@ impl GfpganSession {
     /// resize saja, perilaku `enhance` asli — tidak ada exception) dan
     /// `n_faces_detected` = 0.
     pub fn enhance(
-        &self,
+        &mut self,
         bgr: &[u8],
         width: u32,
         height: u32,

@@ -89,7 +89,7 @@ fn mask_parity_vs_rembg() {
         return;
     }
     // Satu sesi untuk ketiga gambar (singleton Environment).
-    let session = CutoutSession::new(&model, 2).expect("load u2net.onnx");
+    let mut session = CutoutSession::new(&model, 2).expect("load u2net.onnx");
     assert_eq!(session.input_name, "input.1");
     for (name, path) in test_images() {
         let img = image::open(&path).unwrap_or_else(|e| panic!("{name}: {e}"));

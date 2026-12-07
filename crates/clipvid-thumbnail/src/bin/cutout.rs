@@ -99,7 +99,7 @@ fn main() -> ExitCode {
     let (w, h) = (img.width(), img.height());
 
     let t0 = Instant::now();
-    let session = match CutoutSession::new(&model, threads) {
+    let mut session = match CutoutSession::new(&model, threads) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("cutout: {e}");

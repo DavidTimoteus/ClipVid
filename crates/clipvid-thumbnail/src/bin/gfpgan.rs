@@ -136,7 +136,7 @@ fn main() -> ExitCode {
     }
 
     let t0 = Instant::now();
-    let session = match GfpganSession::new(&models, threads) {
+    let mut session = match GfpganSession::new(&models, threads) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("gfpgan: {e}");

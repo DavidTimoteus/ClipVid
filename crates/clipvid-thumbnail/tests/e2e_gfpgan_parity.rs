@@ -118,7 +118,7 @@ fn gfpgan_parity_vs_torch_fixed_noise() {
             return;
         }
     }
-    let session = GfpganSession::new(&models_dir, 2).expect("load GfpganSession");
+    let mut session = GfpganSession::new(&models_dir, 2).expect("load GfpganSession");
     let torch_dir = manifest_dir().join("work/tahap4/torch");
 
     for (tag, input_path) in test_images() {

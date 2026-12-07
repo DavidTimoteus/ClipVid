@@ -140,7 +140,7 @@ fn main() -> ExitCode {
     };
 
     let t0 = Instant::now();
-    let session = match UpscaleSession::new(&model, SCALE, tile, tile_pad, threads) {
+    let mut session = match UpscaleSession::new(&model, SCALE, tile, tile_pad, threads) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("upscale: {e}");

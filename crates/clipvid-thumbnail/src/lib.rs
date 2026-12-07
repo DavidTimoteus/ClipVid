@@ -12,17 +12,20 @@
 //! crate `image` Lanczos3 ≠ PIL LANCZOS (aritmetika fixed-point vs f32).
 //! Dampaknya diukur di gerbang parity (IoU + mean|diff|), bukan diabaikan.
 //!
-//! Batasan `ort` 1.16.3: hanya SATU `Environment` per proses (singleton).
-//! `CutoutSession::new` hanya boleh dipanggil sekali per proses — CLI dan
-//! tes e2e mematuhi ini (satu sesi dipakai untuk semua gambar).
+//! Batasan `ort` 2.x: hanya SATU `Environment` per proses (singleton —
+//! `EnvironmentBuilder::build` menolak bila sudah ada). `CutoutSession::new`
+//! hanya boleh dipanggil sekali per proses — CLI dan tes e2e mematuhi ini
+//! (satu sesi dipakai untuk semua gambar). `Session::run` butuh `&mut self`
+//! di ort 2.x, jadi `mask`/`mask_debug` juga `&mut self` (Minggu 5-D).
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use image::{DynamicImage, GrayImage, RgbImage};
-use ndarray::{Array, CowArray};
-use ort::{Environment, GraphOptimizationLevel, LoggingLevel, Session, SessionBuilder, Value};
+use ort::environment::Environment;
+use ort::session::Session;
+use ort::value::Tensor;
 
 pub mod composite;
 pub mod gfpgan;
@@ -193,28 +196,28 @@ impl CutoutSession {
     /// penonaktifan arena di `SessionBuilder`); RSS diukur apa adanya.
     ///
     /// Dylib ONNX Runtime dimuat runtime via `ORT_DYLIB_PATH`
-    /// (feature `load-dynamic`); `ort` 1.16.3 hanya panic bila minor
-    /// dylib < 16 — dylib 1.32.0 dari `rembg-venv` hanya memicu warning.
+    /// (feature `load-dynamic`); `ort` 2.x hanya butuh API ≥ 17 — dylib
+    /// 1.32.0 dari `rembg-venv` memenuhi (Minggu 5-D, spike ort 2.x).
     pub fn new(model_path: &Path, intra_threads: i16) -> Result<Self, String> {
         let t0 = Instant::now();
-        let env = Environment::builder()
+        let env = ort::environment::init()
             .with_name("clipvid-cutout")
-            .with_log_level(LoggingLevel::Warning)
             .build()
             .map_err(|e| format!("ort Environment: {e:?}"))?;
+        env.set_log_level(ort::logging::LogLevel::Warning);
         let env = Arc::new(env);
-        let session = SessionBuilder::new(&env)
+        let session = Session::builder(&env)
             .map_err(|e| format!("ort SessionBuilder: {e:?}"))?
-            .with_optimization_level(GraphOptimizationLevel::Level1)
+            .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level1)
             .map_err(|e| format!("ort optimization level: {e:?}"))?
-            .with_intra_threads(intra_threads)
+            .with_intra_threads(intra_threads as usize)
             .map_err(|e| format!("ort intra threads: {e:?}"))?
-            .with_model_from_file(model_path)
+            .commit_from_file(model_path)
             .map_err(|e| format!("ort load model {}: {e:?}", model_path.display()))?;
         let input_name = session
-            .inputs
+            .inputs()
             .first()
-            .map(|i| i.name.clone())
+            .map(|i| i.name().to_string())
             .unwrap_or_else(|| FALLBACK_INPUT_NAME.to_string());
         Ok(Self {
             session,
@@ -228,13 +231,13 @@ impl CutoutSession {
     ///
     /// Hanya output 0 dari 7 output model yang dipakai (rembg juga begitu);
     /// 6 side-output tidak pernah diminta/diolah.
-    pub fn mask(&self, img: &DynamicImage) -> Result<MaskResult, String> {
+    pub fn mask(&mut self, img: &DynamicImage) -> Result<MaskResult, String> {
         self.mask_debug(img, &MaskDebug::default())
     }
 
     /// Seperti `mask`, dengan dump tahap tengah untuk diagnosis drift.
     pub fn mask_debug(
-        &self,
+        &mut self,
         img: &DynamicImage,
         debug: &MaskDebug,
     ) -> Result<MaskResult, String> {
@@ -251,34 +254,25 @@ impl CutoutSession {
         let input = normalize_320(&small);
         let preprocess = t0.elapsed();
 
-        let array = CowArray::from(
-            Array::from_shape_vec((1, 3, 320, 320), input)
-                .map_err(|e| format!("input shape: {e}"))?
-                .into_dyn(),
-        );
-        let value = Value::from_array(self.session.allocator(), &array)
+        let tensor = Tensor::<f32>::from_array((vec![1i64, 3, 320, 320], input))
             .map_err(|e| format!("ort input tensor: {e:?}"))?;
 
         let t0 = Instant::now();
         let outputs = self
             .session
-            .run(vec![value])
+            .run(ort::inputs![tensor])
             .map_err(|e| format!("ort run: {e:?}"))?;
         let inference = t0.elapsed();
 
         let t0 = Instant::now();
-        let out0 = outputs.into_iter().next().ok_or("ort run: no outputs")?;
-        let tensor = out0
-            .try_extract::<f32>()
+        let (_name, out0) = outputs.into_iter().next().ok_or("ort run: no outputs")?;
+        let (shape, raw) = out0
+            .try_extract_tensor::<f32>()
             .map_err(|e| format!("ort extract output 0: {e:?}"))?;
-        let view = tensor.view();
-        let view = &*view;
-        if view.shape() != [1, 1, 320, 320] {
-            return Err(format!("output 0 shape unexpected: {:?}", view.shape()));
+        let shape_vec: Vec<i64> = shape.iter().copied().collect();
+        if shape_vec != vec![1i64, 1, 320, 320] {
+            return Err(format!("output 0 shape unexpected: {shape_vec:?}"));
         }
-        let raw = view
-            .as_slice()
-            .ok_or("output 0 not contiguous")?;
         if let Some(p) = debug.raw_path {
             let bytes: Vec<u8> = raw.iter().flat_map(|v| v.to_le_bytes()).collect();
             std::fs::write(p, bytes)

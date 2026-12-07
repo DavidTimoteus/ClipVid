@@ -90,7 +90,7 @@ fn upscale_parity_vs_python() {
     };
     let (w, h) = (img.width(), img.height());
 
-    let session = match UpscaleSession::new(&model, 2, 200, 10, 2) {
+    let mut session = match UpscaleSession::new(&model, 2, 200, 10, 2) {
         Ok(s) => s,
         Err(e) => {
             eprintln!("SKIP e2e_upscale_parity: cannot load model {}: {e}", model.display());

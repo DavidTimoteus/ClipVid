@@ -72,17 +72,20 @@
 //!   sudah mereplikasi `GRAY2RGB` (kanal digandakan 3×) sebelum masuk.
 //! - `half=True` (fp16): semua skrip kerja `half=False`; modul ini fp32.
 //!
-//! # Batasan `ort` 1.16.3
+//! # Batasan `ort` 2.x (Minggu 5-D)
 //! Sama seperti `CutoutSession`: hanya SATU `Environment` per proses.
 //! `UpscaleSession::new` hanya boleh dipanggil sekali per proses.
+//! `Session::run` butuh `&mut self`, jadi `run_tile`/`upscale` juga
+//! `&mut self`.
 
 use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use image::RgbImage;
-use ndarray::{Array, CowArray};
-use ort::{Environment, GraphOptimizationLevel, LoggingLevel, Session, SessionBuilder, Value};
+use ort::environment::Environment;
+use ort::session::Session;
+use ort::value::Tensor;
 
 /// Skala model RealESRGAN_x2plus (satu-satunya yang didukung CLI saat ini).
 pub const SCALE: u32 = 2;
@@ -394,7 +397,7 @@ pub fn crop_chw(raw: &[f32], width: u32, height: u32, w: u32, h: u32) -> Vec<f32
 }
 
 /// Sesi upscale Real-ESRGAN: satu `ort::Session` + `Environment`
-/// (sekali per proses — batasan singleton `ort` 1.16.3, sama seperti
+/// (sekali per proses — batasan singleton `ort` 2.x, sama seperti
 /// `CutoutSession`).
 pub struct UpscaleSession {
     session: Session,
@@ -427,24 +430,24 @@ impl UpscaleSession {
         intra_threads: i16,
     ) -> Result<Self, String> {
         let t0 = Instant::now();
-        let env = Environment::builder()
+        let env = ort::environment::init()
             .with_name("clipvid-upscale")
-            .with_log_level(LoggingLevel::Warning)
             .build()
             .map_err(|e| format!("ort Environment: {e:?}"))?;
+        env.set_log_level(ort::logging::LogLevel::Warning);
         let env = Arc::new(env);
-        let session = SessionBuilder::new(&env)
+        let session = Session::builder(&env)
             .map_err(|e| format!("ort SessionBuilder: {e:?}"))?
-            .with_optimization_level(GraphOptimizationLevel::Level1)
+            .with_optimization_level(ort::session::builder::GraphOptimizationLevel::Level1)
             .map_err(|e| format!("ort optimization level: {e:?}"))?
-            .with_intra_threads(intra_threads)
+            .with_intra_threads(intra_threads as usize)
             .map_err(|e| format!("ort intra threads: {e:?}"))?
-            .with_model_from_file(model_path)
+            .commit_from_file(model_path)
             .map_err(|e| format!("ort load model {}: {e:?}", model_path.display()))?;
         let input_name = session
-            .inputs
+            .inputs()
             .first()
-            .map(|i| i.name.clone())
+            .map(|i| i.name().to_string())
             .unwrap_or_else(|| FALLBACK_INPUT_NAME.to_string());
         Ok(Self {
             session,
@@ -460,32 +463,27 @@ impl UpscaleSession {
     /// Jalankan SATU tile (atau gambar penuh bila `tile == 0`) lewat model.
     ///
     /// Input/output: CHW fp32 `[3, H, W]` ↔ `[3, H*scale, W*scale]`.
-    fn run_tile(&self, input: &[f32], width: u32, height: u32) -> Result<Vec<f32>, String> {
-        let array = CowArray::from(
-            Array::from_shape_vec((1, 3, height as usize, width as usize), input.to_vec())
-                .map_err(|e| format!("input shape: {e}"))?
-                .into_dyn(),
-        );
-        let value = Value::from_array(self.session.allocator(), &array)
-            .map_err(|e| format!("ort input tensor: {e:?}"))?;
+    fn run_tile(&mut self, input: &[f32], width: u32, height: u32) -> Result<Vec<f32>, String> {
+        let tensor = Tensor::<f32>::from_array((
+            vec![1i64, 3, height as i64, width as i64],
+            input.to_vec(),
+        ))
+        .map_err(|e| format!("ort input tensor: {e:?}"))?;
         let outputs = self
             .session
-            .run(vec![value])
+            .run(ort::inputs![tensor])
             .map_err(|e| format!("ort run: {e:?}"))?;
-        let out0 = outputs.into_iter().next().ok_or("ort run: no outputs")?;
-        let tensor = out0
-            .try_extract::<f32>()
+        let (_name, out0) = outputs.into_iter().next().ok_or("ort run: no outputs")?;
+        let (shape, slice) = out0
+            .try_extract_tensor::<f32>()
             .map_err(|e| format!("ort extract output 0: {e:?}"))?;
-        let view = tensor.view();
-        let view = &*view;
-        let expect = [1, 3, (height * self.scale) as usize, (width * self.scale) as usize];
-        if view.shape() != expect {
+        let shape_vec: Vec<i64> = shape.iter().copied().collect();
+        let expect = vec![1i64, 3, (height * self.scale) as i64, (width * self.scale) as i64];
+        if shape_vec != expect {
             return Err(format!(
-                "output 0 shape unexpected: {:?}, expected {expect:?}",
-                view.shape()
+                "output 0 shape unexpected: {shape_vec:?}, expected {expect:?}"
             ));
         }
-        let slice = view.as_slice().ok_or("output 0 not contiguous")?;
         Ok(slice.to_vec())
     }
 
@@ -494,7 +492,7 @@ impl UpscaleSession {
     /// Alur persis `enhance` (tanpa cabang RGBA/gray/outscale):
     /// preprocess → mod-pad reflect → tile (atau penuh) → rakit
     /// hard-cut → crop mod-pad → postprocess (clamp + round-half-even).
-    pub fn upscale(&self, img: &RgbImage) -> Result<UpscaleResult, String> {
+    pub fn upscale(&mut self, img: &RgbImage) -> Result<UpscaleResult, String> {
         let (w, h) = (img.width(), img.height());
         if w == 0 || h == 0 {
             return Err("upscale: empty image".to_string());

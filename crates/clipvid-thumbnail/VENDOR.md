@@ -35,3 +35,29 @@ Upaya lain yang GAGAL dan JANGAN diulang: `exclude` di root `Cargo.toml`
 glob `members`, bukan auto-inclusion path dep); tabel `[workspace]` kosong
 di `Cargo.toml` ort (cargo menolak: "multiple workspace roots found in
 the same workspace").
+
+## Migrasi ke ort 2.x — Minggu 5-D (7 Des 2026, §8.7)
+
+Pipeline thumbnail TIDAK LAGI memakai vendor ini. Spike tract vs ORT
+(`SPIKE_ORT2_TRACT.md`): tract kalah waktu 2,16–2,99× pada ke-5 model
+(kriteria ≤1,5×) meski tensor setara (PSNR 108–162 dB); pipeline pindah
+ke `ort` 2.0.0-rc.15 dari crates.io (`default-features=false`,
+`features=["load-dynamic"]`, dylib 1.32.0 via `ORT_DYLIB_PATH` — tanpa
+download binary; CDN pyke.io 403 + GitHub microsoft 404 dari VM ini).
+
+Vendor ini TETAP ADA di tree sebagai fallback yang tidak dipakai —
+JANGAN hapus sebelum migrasi ort 2.x terbukti di CI + pemakaian
+(keputusan penghapusan terpisah). Bila suatu saat kembali ke 1.16.3:
+kembalikan dep `ort` di `Cargo.toml` ke path vendor ini + `ndarray`
+=0.15.6 + `ORT_STRATEGY=system`, dan kembalikan `&self` pada
+`mask`/`upscale`/`detect`/`restore_face`/`parse_soft_mask`/`enhance`
+(ort 2.x butuh `&mut self`).
+
+Dampak migrasi pada advisory: 16 advisory ort 1.16.3 HILANG dari
+`cargo deny check` (zip 0367/0368/0369/0429/0545/0548, rustls-webpki
+0049/0098/0099/0104/0382, rustls 0285/0346/0348/0349, webpki-roots
+0381) — `ureq`/`zip` hanya build-dep jalur download ort 1.x.
+Tersisa RUSTSEC-2026-0206 (`rustybuzz` unmaintained, bukan ort).
+
+Catatan RC: 2.0.0-rc.15 adalah RC — belum ada rilis stabil 2.0.0 per
+7 Des 2026. Bila stabil keluar, naikkan pin ke `=2.0.0`.
