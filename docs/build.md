@@ -38,6 +38,16 @@ Penyelidikan lengkap: bagian "Penyelidikan hilangnya toolchain" di bawah.
 Mitigasi: `scripts/check-toolchain.sh` + cron tiap jam +
 `scripts/post-reset.sh` (idempotent, semua input dari `/home`).
 
+**ABI libx264 terkunci di 163 dan tidak tersedia di apt.** Ubuntu 24.04
+hanya menyediakan `libx264-164`. `libavcodec.a` prebuilt (binaries-9.0.0)
+memanggil `x264_encoder_open_163`, jadi symlink ke `.164` selalu gagal
+dengan `undefined symbol`, dan `apt-get install` tidak akan pernah
+menyediakan 163. Satu-satunya sumber sah adalah `.deb` mantic yang
+disimpan di `/home`. Sejak 7 Des, pustaka ini tinggal di `~/.local/lib`
+(persisten) dan binary memakainya lewat wrapper `~/.local/bin/clip`;
+RPATH ke `~/.local/lib` menyusul pada rebuild penuh berikutnya yang memang
+terjadwal (FIX_TOOLCHAIN §3), sehingga reset VM tidak lagi mematikan `clip`.
+
 ## 1. Keputusan
 
 | Pertanyaan | Jawaban |

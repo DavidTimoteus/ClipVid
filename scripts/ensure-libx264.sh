@@ -16,12 +16,17 @@
 #  Fase 2, 4 Des ~19:50 WIB.)
 set -euo pipefail
 TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/workspace/motion-klip/super-engine-rust/target}"
-# Target dir lama (fase0-trial) tetap dicakup — binary produksi lama di sana.
-EXTRA_TARGET_DIR="$HOME/workspace/motion-klip/super-engine-rust/fase0-trial/target"
-SRC=/usr/lib/x86_64-linux-gnu/libx264.so.163
-[ -e "$SRC" ] || { echo "ERROR: $SRC tidak ada"; exit 2; }
-for TARGET in "$TARGET_DIR" "$EXTRA_TARGET_DIR"; do
-for d in "$TARGET"/release/build/ffmpeg-sys-fframes/*/out/dist/lib; do
+# 7 Des 2026 (FIX_TOOLCHAIN §5.4): fase0-trial BUKAN lagi target build —
+# binary produksi di $TARGET_DIR; target trial lama dihapus dari skrip ini.
+# Sumber libx264: /usr dulu, lalu /usr/local, lalu ~/.local/lib (persisten).
+SRC=""
+for cand in /usr/lib/x86_64-linux-gnu/libx264.so.163 \
+            /usr/local/lib/libx264.so.163 \
+            "$HOME/.local/lib/libx264.so.163"; do
+  [ -e "$cand" ] && SRC="$cand" && break
+done
+[ -n "$SRC" ] || { echo "ERROR: libx264.so.163 tidak ada di mana pun"; exit 2; }
+for d in "$TARGET_DIR"/release/build/ffmpeg-sys-fframes/*/out/dist/lib; do
   [ -d "$d" ] || continue
   if [ -e "$d/libx264.so" ]; then
     echo "OK: $d/libx264.so sudah ada"
@@ -29,7 +34,6 @@ for d in "$TARGET"/release/build/ffmpeg-sys-fframes/*/out/dist/lib; do
     ln -sf "$SRC" "$d/libx264.so"
     echo "DIPULIHKAN: $d/libx264.so -> $SRC"
   fi
-done
 done
 # Cadangan di luar target/ (home persisten): berguna bila seseorang
 # menjalankan build darurat dengan RUSTFLAGS="-L $HOME/.local/lib".

@@ -1,29 +1,51 @@
 #!/usr/bin/env bash
-# check-toolchain.sh — pemantau toolchain build ClipVid (§3.1 roadmap terpadu).
-# Keluar 0 bila semua alat ada; keluar 1 + catat ke ~/toolchain-loss.log bila ada yang hilang.
-# Dijalankan pada setiap build dan lewat cron tiap jam.
-#
-# Catatan VM ini: cargo/rustc tinggal di ~/.cargo/bin (BUKAN PATH default),
-# jadi PATH diperluas dulu — `command -v cargo` polos akan GAGAL di cron.
+# check-toolchain.sh — pemantau toolchain ClipVid.
+# Memisahkan RUNTIME (clip bisa jalan) dari BUILD (bisa compile).
+# Exit 0 = runtime dan build sehat. Exit 1 = runtime rusak (GAWAT).
+# Exit 2 = runtime sehat, build toolchain hilang (bisa ditunda).
 set -u
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
 
-export PATH="$HOME/.cargo/bin:/usr/local/bin:/usr/bin:/bin"
+runtime_missing=()
+build_missing=()
 
-missing=()
-
-for binary in nasm yasm clang cargo rustc ffmpeg; do
-  command -v "$binary" >/dev/null 2>&1 || missing+=("$binary")
+# --- RUNTIME: libx264 ABI 163 harus ada di salah satu lokasi, /home diutamakan
+X264=""
+for p in "$HOME/.local/lib/libx264.so.163" \
+         /usr/lib/x86_64-linux-gnu/libx264.so.163 \
+         /usr/local/lib/libx264.so.163; do
+  [ -e "$p" ] && X264="$p" && break
 done
+[ -n "$X264" ] || runtime_missing+=("libx264.so.163")
 
-if [ ! -e /usr/lib/x86_64-linux-gnu/libx264.so.163 ] &&
-   [ ! -e /usr/local/lib/libx264.so.163 ]; then
-  missing+=("libx264.so.163")
+# Binary produksi benar-benar bisa dieksekusi?
+CLIP="${CLIP_BIN:-$HOME/workspace/motion-klip/super-engine-rust/target/release/clip}"
+if [ -x "$CLIP" ]; then
+  if ! LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}" \
+       "$CLIP" --help >/dev/null 2>&1; then
+    runtime_missing+=("clip-tidak-bisa-jalan")
+  fi
+else
+  # Tambahan di luar §5.1 dokumen: binary hilang = runtime rusak
+  # (versi dokumen diam bila binary tidak ada).
+  runtime_missing+=("clip-binary-hilang")
 fi
 
-if [ ${#missing[@]} -gt 0 ]; then
-  echo "$(date -Is) TOOLCHAIN_MISSING: ${missing[*]}" |
-    tee -a "$HOME/toolchain-loss.log" >&2
+# --- BUILD
+for b in nasm yasm clang cargo rustc; do
+  command -v "$b" >/dev/null 2>&1 || build_missing+=("$b")
+done
+command -v ffmpeg >/dev/null 2>&1 || build_missing+=("ffmpeg")
+
+ts="$(date -Is)"
+if [ ${#runtime_missing[@]} -gt 0 ]; then
+  echo "$ts RUNTIME_BROKEN: ${runtime_missing[*]}" | tee -a "$HOME/toolchain-loss.log" >&2
+  echo "Pulihkan: bash scripts/post-reset.sh (langkah runtime jalan < 1 mnt)" >&2
   exit 1
 fi
-
-echo "Toolchain OK"
+if [ ${#build_missing[@]} -gt 0 ]; then
+  echo "$ts BUILD_MISSING: ${build_missing[*]} (runtime OK, clip tetap jalan)" |
+    tee -a "$HOME/toolchain-loss.log" >&2
+  exit 2
+fi
+echo "Toolchain OK (runtime: $X264)"
