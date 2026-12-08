@@ -60,23 +60,23 @@ pub fn ease_in_out(t: f64) -> f64 {
 pub fn grade_matrix(sat: f64, con: f64, bri: f64) -> String {
     let l = [0.2126, 0.7152, 0.0722];
     let mut s = [[0.0f64; 5]; 5];
-    for i in 0..3 {
-        for j in 0..3 {
-            s[i][j] = (1.0 - sat) * l[j] + if i == j { sat } else { 0.0 };
+    for (i, row) in s.iter_mut().enumerate().take(3) {
+        for (j, cell) in row.iter_mut().enumerate().take(3) {
+            *cell = (1.0 - sat) * l[j] + if i == j { sat } else { 0.0 };
         }
     }
     s[3][3] = 1.0;
     s[4][4] = 1.0;
     let mut c = [[0.0f64; 5]; 5];
-    for i in 0..3 {
-        c[i][i] = con;
-        c[i][4] = 0.5 * (1.0 - con);
+    for (i, row) in c.iter_mut().enumerate().take(3) {
+        row[i] = con;
+        row[4] = 0.5 * (1.0 - con);
     }
     c[3][3] = 1.0;
     c[4][4] = 1.0;
     let mut b = [[0.0f64; 5]; 5];
-    for i in 0..3 {
-        b[i][i] = bri;
+    for (i, row) in b.iter_mut().enumerate().take(3) {
+        row[i] = bri;
     }
     b[3][3] = 1.0;
     b[4][4] = 1.0;
@@ -93,9 +93,9 @@ pub fn grade_matrix(sat: f64, con: f64, bri: f64) -> String {
     };
     let m = mul(&b, &mul(&c, &s));
     let mut parts = Vec::with_capacity(20);
-    for i in 0..4 {
-        for j in 0..5 {
-            parts.push(format!("{:.4}", m[i][j]));
+    for row in m.iter().take(4) {
+        for val in row {
+            parts.push(format!("{val:.4}"));
         }
     }
     parts.join(" ")
@@ -302,9 +302,10 @@ fn gloss_word_svg<'a>(text: &str, kind: GlossKind, size: usize, font: &'a str) -
 /// di-cache di `WORD_WIDTH_CACHE` dan String-nya di-leak SEKALI per kata
 /// unik (terbatas: ≤ jumlah kata unik klip, proses CLI mati sesudah render).
 /// Tanpa cache, tiap frame mengukur ulang + me-leak ulang.
-static WORD_WIDTH_CACHE: std::sync::LazyLock<
-    std::sync::Mutex<std::collections::HashMap<(String, String, usize), f64>>,
-> = std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+type WordWidthMap = std::collections::HashMap<(String, String, usize), f64>;
+
+static WORD_WIDTH_CACHE: std::sync::LazyLock<std::sync::Mutex<WordWidthMap>> =
+    std::sync::LazyLock::new(|| std::sync::Mutex::new(std::collections::HashMap::new()));
 
 fn measure_word(
     frame: &mut Frame,
