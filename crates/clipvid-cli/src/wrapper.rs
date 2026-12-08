@@ -70,6 +70,7 @@ fn md5_of(path: &Path) -> Result<String, String> {
 }
 
 /// Baca dimensi PNG dari header IHDR (tanpa dependensi eksternal).
+#[cfg(test)]
 fn png_dimensions(path: &Path) -> Result<(u32, u32), String> {
     let bytes =
         std::fs::read(path).map_err(|e| format!("gagal membaca {}: {e}", path.display()))?;
