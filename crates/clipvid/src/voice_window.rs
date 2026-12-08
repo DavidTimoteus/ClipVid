@@ -227,7 +227,8 @@ mod tests {
         } else {
             let mut s = load_spec("../../crates/clipvid-spec/examples/nyolong/clip.json");
             s.segments.truncate(1);
-            s.segments[0].voice_window = [1982.5, 2002.8];
+            s.segments[0].vod_window_start = 1982.5;
+            s.segments[0].voice_window = [0.0, 20.3];
             s
         };
         let (s, e) = voice_window_union(&spec).expect("harus ada union");
