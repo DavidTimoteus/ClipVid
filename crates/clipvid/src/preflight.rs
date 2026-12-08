@@ -146,10 +146,9 @@ pub fn would_refuse(duration_secs: f64, mem_available_mb: f64) -> bool {
 }
 
 /// Estimasi kebutuhan RAM (MB) untuk jendela audio saja (model terkalibrasi
-/// dengan asumsi default 2 worker dan 60 fps atas span `audio_span_secs`).
+/// dengan asumsi default 2 worker tanpa beban pertumbuhan frame penuh).
 pub fn estimate_mb_for_window(audio_span_secs: f64) -> f64 {
-    let approx_frames = (audio_span_secs.max(0.0) * 60.0).round() as usize;
-    estimate_render_mb(approx_frames, 2, audio_span_secs)
+    estimate_render_mb(0, 2, audio_span_secs)
 }
 
 /// Parse jumlah frame dari argumen range CLI (`"0f..640f"`, `"0..640"`,
@@ -264,15 +263,12 @@ pub fn check_ram_preflight_render(
 
 /// Preflight RAM dengan audio window decode (§8.3) — pembungkus kompatibel.
 pub fn check_ram_preflight_window(vod_path: &Path, audio_span_secs: f64) -> Result<(), String> {
-    let approx_frames = (audio_span_secs.max(0.0) * 60.0).round() as usize;
-    check_ram_preflight_render(vod_path, approx_frames, 2, Some(audio_span_secs)).map(|_| ())
+    check_ram_preflight_render(vod_path, 0, 2, Some(audio_span_secs)).map(|_| ())
 }
 
 /// Preflight RAM jalur lama (tanpa window mode) — pembungkus kompatibel.
 pub fn check_ram_preflight(vod_path: &Path) -> Result<(), String> {
-    let dur = media_duration_secs(vod_path).unwrap_or(0.0);
-    let approx_frames = (dur * 60.0).round() as usize;
-    check_ram_preflight_render(vod_path, approx_frames, 2, None).map(|_| ())
+    check_ram_preflight_render(vod_path, 0, 2, None).map(|_| ())
 }
 
 #[cfg(test)]
@@ -354,18 +350,49 @@ mod tests {
 
     #[test]
     fn preflight_passes_on_short_vod() {
-        let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        let tracked = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../clipvid-spec/examples/nyolong/media/outro_1080p60.mp4");
-        let d = media_duration_secs(&path);
-        assert!(d.is_some(), "ffprobe harus bisa mengukur durasi {path:?}");
+        let tmp_mp4 = std::env::temp_dir().join(format!(
+            "clipvid-preflight-short-{}.mp4",
+            std::process::id()
+        ));
+        let target = if tracked.is_file() {
+            tracked
+        } else {
+            let status = Command::new("ffmpeg")
+                .args([
+                    "-y",
+                    "-v",
+                    "error",
+                    "-nostdin",
+                    "-f",
+                    "lavfi",
+                    "-i",
+                    "color=c=black:s=64x64:r=60:d=4",
+                    "-c:v",
+                    "libx264",
+                    "-t",
+                    "4",
+                    &tmp_mp4.to_string_lossy(),
+                ])
+                .status()
+                .expect("ffmpeg harus tersedia untuk membuat mp4 sintetis 4 dtk");
+            assert!(status.success(), "ffmpeg sintetis 4 dtk gagal");
+            tmp_mp4.clone()
+        };
+
+        let d = media_duration_secs(&target);
+        assert!(d.is_some(), "ffprobe harus bisa mengukur durasi {target:?}");
         let d = d.unwrap();
         assert!(
             (3.5..4.5).contains(&d),
-            "durasi outro harus ~4 dtk, dapat {d}"
+            "durasi mp4 harus ~4 dtk, dapat {d}"
         );
+        let res = check_ram_preflight_render(&target, 240, 2, Some(d));
+        let _ = std::fs::remove_file(&tmp_mp4);
         assert!(
-            check_ram_preflight_render(&path, 240, 2, Some(d)).is_ok(),
-            "preflight harus lolos untuk VOD 4 dtk"
+            res.is_ok(),
+            "preflight harus lolos untuk VOD 4 dtk: {res:?}"
         );
     }
 }

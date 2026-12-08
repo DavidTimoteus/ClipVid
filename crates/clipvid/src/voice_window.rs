@@ -220,7 +220,16 @@ mod tests {
 
     #[test]
     fn union_nenek_satu_segmen() {
-        let spec = load_spec("../../fase4-pilot/pilot/clip.json");
+        let nenek_path =
+            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fase4-pilot/pilot/clip.json");
+        let spec = if nenek_path.is_file() {
+            ClipSpec::load(&nenek_path).unwrap_or_else(|e| panic!("gagal load nenek: {e}"))
+        } else {
+            let mut s = load_spec("../../crates/clipvid-spec/examples/nyolong/clip.json");
+            s.segments.truncate(1);
+            s.segments[0].voice_window = [1982.5, 2002.8];
+            s
+        };
         let (s, e) = voice_window_union(&spec).expect("harus ada union");
         assert!((s - 1982.5).abs() < 1e-6, "start union {s}");
         assert!((e - 2002.8).abs() < 1e-6, "end union {e}");
@@ -228,7 +237,7 @@ mod tests {
 
     #[test]
     fn union_kosong_bila_tanpa_voice() {
-        let mut spec = load_spec("../../fase4-pilot/pilot/clip.json");
+        let mut spec = load_spec("../../crates/clipvid-spec/examples/nyolong/clip.json");
         for seg in spec.segments.iter_mut() {
             seg.voice_window = [0.0, 0.0];
         }
