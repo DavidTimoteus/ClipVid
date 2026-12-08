@@ -182,7 +182,17 @@ pub fn run_native(
     // --- 2. Jalankan gerbang (urutan ALL_GATES Python) ---
     // Urutan akhir laporan diatur wrapper saat merge (ALL_GATES);
     // di sini urutan eksekusi mengikuti ALL_GATES Python.
+    // Gerbang audio (G1, G2, G4, G5) dijalankan lebih dulu; setelah semuanya
+    // selesai, `audio_ctx` langsung di-drop agar buffer PCM f32 dibebaskan
+    // sebelum gerbang video (G7, G10, G8, G6b, G9) memuat frame PNG ke RAM.
     let mut results = vec![];
+    let mut audio_files = 0usize;
+    let mut audio_hits = (0usize, 0usize, 0usize);
+    let mut audio_ctx_recorded = false;
+    let last_audio_gate = ["G1", "G2", "G4", "G5"]
+        .into_iter()
+        .filter(|g| native.contains(g))
+        .next_back();
     for gid in ["G1", "G2", "G3", "G4", "G5", "G6", "G6b", "G7", "G8", "G9", "G10"] {
         if !native.contains(&gid) {
             continue;
@@ -262,15 +272,24 @@ pub fn run_native(
         };
         r.elapsed_s = Some(super::report::py_round(t0.elapsed().as_secs_f64(), 1));
         results.push(r);
+
+        if last_audio_gate == Some(gid) && !audio_ctx_recorded {
+            if let Some(c) = audio_ctx.take() {
+                audio_files = c.audio_files_decoded();
+                audio_hits = c.cache_hits;
+                invocations += c.ffmpeg_invocations;
+                drop(c);
+            }
+            audio_ctx_recorded = true;
+        }
     }
 
-    // Invokasi decode audio sisi Rust masuk hitungan total native.
-    let (audio_files, audio_hits) = match &audio_ctx {
-        Some(c) => (c.audio_files_decoded(), c.cache_hits),
-        None => (0, (0, 0, 0)),
-    };
-    if let Some(c) = &audio_ctx {
-        invocations += c.ffmpeg_invocations;
+    if !audio_ctx_recorded {
+        if let Some(c) = audio_ctx.take() {
+            audio_files = c.audio_files_decoded();
+            audio_hits = c.cache_hits;
+            invocations += c.ffmpeg_invocations;
+        }
     }
 
     NativeRun {

@@ -18,8 +18,9 @@ for p in "$HOME/.local/lib/libx264.so.163" \
 done
 [ -n "$X264" ] || runtime_missing+=("libx264.so.163")
 
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 # Binary produksi benar-benar bisa dieksekusi?
-CLIP="${CLIP_BIN:-$HOME/workspace/motion-klip/super-engine-rust/target/release/clip}"
+CLIP="${CLIP_BIN:-$REPO/target/release/clip}"
 if [ -x "$CLIP" ]; then
   if ! LD_LIBRARY_PATH="$HOME/.local/lib:${LD_LIBRARY_PATH:-}" \
        "$CLIP" --help >/dev/null 2>&1; then

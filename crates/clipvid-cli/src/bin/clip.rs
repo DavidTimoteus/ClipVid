@@ -12,6 +12,8 @@
 //! clip init --vod <vod.mp4> --vtt <captions.vtt> --window A..B --output <clip.json>
 //! clip hits suggest --spec <clip.json> --render <render.mp4> [--reference f1,f2,...]
 //! clip render --audio-only --reuse-video <render-lama.mp4> --spec <clip.json> -o <out.mp4> --run-report <work/runs/render-*/report.json>
+//! clip chunk-render --spec <clip.json> -o <out.mp4> [--chunk-frames 640] [--resume]
+//! clip render --chunk-frames 640 [--resume] --spec <clip.json> -o <out.mp4>
 //! clip --spec examples/nyolong/clip.json <perintah fframes>
 //! ```
 //! Perintah fframes: `render [RANGE] [-o out.mp4]`, `frame`, `strip`,
@@ -43,6 +45,37 @@ fn main() -> ExitCode {
         let code = clipvid_cli::audio_only::run_audio_only(&args[1..]);
         if clipvid_cli::run_report::is_real_work("render", &args) {
             clipvid_cli::run_report::write_run_report("render", &args, t0, code);
+        }
+        return code;
+    }
+    // Chunked & resumable render: `clip chunk-render ...` atau `clip render
+    // --chunk-frames N ...` ditangkap sebelum jalur fframes.
+    let is_chunk_mode = args.get(1).map(|s| s.as_str()) == Some("chunk-render")
+        || args.iter().any(|a| {
+            a == clipvid_cli::chunk_render::CHUNK_FRAMES_FLAG
+                || a.starts_with(&format!("{}=", clipvid_cli::chunk_render::CHUNK_FRAMES_FLAG))
+        });
+    if is_chunk_mode {
+        let (code, crep) = clipvid_cli::chunk_render::run_chunk_render(&args[1..]);
+        if clipvid_cli::run_report::is_real_work("chunk-render", &args) {
+            let stages = if crep.stage_seconds.is_empty() {
+                None
+            } else {
+                Some(serde_json::Value::Object(crep.stage_seconds))
+            };
+            let extra = if crep.extra.is_empty() {
+                None
+            } else {
+                Some(crep.extra)
+            };
+            clipvid_cli::run_report::write_run_report_with_details(
+                "chunk-render",
+                &args,
+                t0,
+                code,
+                stages,
+                extra,
+            );
         }
         return code;
     }

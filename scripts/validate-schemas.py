@@ -93,18 +93,30 @@ def main():
                 continue
             all_ok &= check(schema_name, rel, expect_valid=True)
 
-    # --- kasus negatif (mutasi dari file nyata) ---
-    base_clip = json.loads(
-        (ROOT / "fase5e/work/nyolong_5e_clip.json").read_text(encoding="utf-8")
-    )
+    # --- kasus negatif (mutasi dari file nyata yang ada di repo) ---
+    clip_candidates = [
+        "fase5e/work/nyolong_5e_clip.json",
+        "crates/clipvid-spec/examples/nyolong/clip.json",
+    ]
+    base_clip_path = next((ROOT / p for p in clip_candidates if (ROOT / p).exists()), None)
+    if base_clip_path is None:
+        print("[GAGAL] tidak ada file clip.json acuan untuk kasus negatif")
+        return 1
+    base_clip = json.loads(base_clip_path.read_text(encoding="utf-8"))
     n1 = copy.deepcopy(base_clip)
     del n1["clip"]
     n2 = copy.deepcopy(base_clip)
     n2["fps"] = "60"
 
-    base_report = json.loads(
-        (ROOT / "fase5e/work/gates_nyolong_5e/gates_report.json").read_text(encoding="utf-8")
-    )
+    report_candidates = [
+        "fase5e/work/gates_nyolong_5e/gates_report.json",
+        "work/parity/gates_nyolong_ws_v2/gates_report.json",
+    ]
+    base_report_path = next((ROOT / p for p in report_candidates if (ROOT / p).exists()), None)
+    if base_report_path is None:
+        print("[GAGAL] tidak ada file gates_report.json acuan untuk kasus negatif")
+        return 1
+    base_report = json.loads(base_report_path.read_text(encoding="utf-8"))
     n3 = copy.deepcopy(base_report)
     del n3["verdict"]
 

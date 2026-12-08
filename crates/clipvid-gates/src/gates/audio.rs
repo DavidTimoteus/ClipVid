@@ -539,28 +539,42 @@ mod tests {
 
     #[test]
     fn load_words_reads_both_clips() {
-        for p in [
-            "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/hf/words.js",
-            "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/nenek_words.js",
-        ] {
-            if !std::path::Path::new(p).is_file() {
-                continue;
-            }
-            let w = load_words(p).expect("words terbaca");
-            assert!(!w.is_empty());
-            assert!(w.iter().all(|x| x.start >= 0));
+        // Tes portabel dengan fixture words.js deterministik (berjalan di CI /
+        // mesin mana pun tanpa bergantung file VM /home/hatch/...).
+        let tmp = std::env::temp_dir().join(format!(
+            "clipvid-gates-words-{}.js",
+            std::process::id()
+        ));
+        std::fs::write(
+            &tmp,
+            r#"window.WORDS_DATA = {"WORDS": [
+                {"text": "Entar", "start": 0, "end": 18},
+                {"text": "dulu", "start": 18}
+            ]};"#,
+        )
+        .unwrap();
+        let parsed = load_words(tmp.to_str().unwrap()).expect("words fixture terbaca");
+        let _ = std::fs::remove_file(&tmp);
+        assert_eq!(parsed.len(), 2);
+        assert_eq!(parsed[0].text, "Entar");
+        assert_eq!(parsed[0].start, 0);
+        assert_eq!(parsed[0].end, 18);
+        assert_eq!(parsed[1].text, "dulu");
+        assert_eq!(parsed[1].start, 18);
+        assert_eq!(parsed[1].end, 0);
+
+        // Jika file nyata di VM tersedia, verifikasi juga.
+        let ny_path = "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/hf/words.js";
+        if std::path::Path::new(ny_path).is_file() {
+            let ny = load_words(ny_path).unwrap();
+            assert_eq!(ny.len(), 31);
+            assert_eq!(ny[0].text, "Entar");
+            assert_eq!(ny[0].start, 0);
         }
-        let ny = load_words(
-            "/home/hatch/workspace/motion-klip/alhamdulillah-nyolong-g2/hf/words.js",
-        )
-        .unwrap();
-        assert_eq!(ny.len(), 31);
-        assert_eq!(ny[0].text, "Entar");
-        assert_eq!(ny[0].start, 0);
-        let ne = load_words(
-            "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/nenek_words.js",
-        )
-        .unwrap();
-        assert_eq!(ne.len(), 48);
+        let ne_path = "/home/hatch/workspace/motion-klip/super-engine-rust/fase4-pilot/pilot/work/nenek_words.js";
+        if std::path::Path::new(ne_path).is_file() {
+            let ne = load_words(ne_path).unwrap();
+            assert_eq!(ne.len(), 48);
+        }
     }
 }

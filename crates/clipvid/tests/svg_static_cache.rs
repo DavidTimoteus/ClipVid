@@ -129,12 +129,19 @@ fn svg_cache_reuse_is_faster_and_pixel_identical() {
             {sticker_svg(&vfx.sticker_style, sticker, 700)}
         </svg>
     );
-    let media_dir =
-        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../fase5b-gates/examples/nyolong/media");
+    let manifest_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let mut fontdb = usvgr::fontdb::Database::new();
-    fontdb
-        .load_font_file(media_dir.join("Kanit-Black.ttf"))
-        .expect("Kanit-Black.ttf");
+    for rel in [
+        "../clipvid-spec/examples/nyolong/media/Kanit-Black.ttf",
+        "../../fase5b-gates/examples/nyolong/media/Kanit-Black.ttf",
+        "../../clipvid/fase5b-gates/examples/nyolong/media/Kanit-Black.ttf",
+    ] {
+        let cand = manifest_dir.join(rel);
+        if cand.is_file() {
+            let _ = fontdb.load_font_file(cand);
+            break;
+        }
+    }
     fontdb.load_system_fonts();
     let tree = combined
         .into_svg_tree(

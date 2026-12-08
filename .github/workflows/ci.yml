@@ -1,18 +1,10 @@
-# CI tahap 1-2 (audit ClipVid v2 §9). Tahap 3-4 (build-full + regression)
-# BUTUH self-hosted runner — belum ada, jangan tambah job itu di sini.
-#
-# Tahap 1 `lint` + tahap 2 `test-spec` hanya butuh crate `clipvid-spec`
-# (tanpa dependensi fframes — kunci CI gratis, audit §4.3), jadi bisa jalan
-# di runner GitHub-hosted gratis.
-#
-# CATATAN alat (6 Des 2026, dicek lokal — tidak terpasang di VM ini, jadi
-# langkahnya TIDAK bisa diverifikasi lokal; di runner, alat dipasang dulu
-# oleh workflow di bawah):
-# - cargo-deny: tidak ada (`which cargo-deny` kosong) — dipasang via
-#   taiki-e/install-action di job lint.
-# - shellcheck: tidak ada (`which shellcheck` kosong) — dipasang via apt.
-# - actionlint: tidak ada — validasi YAML dilakukan lokal via PyYAML.
-# Jangan install ketiganya secara global di VM tanpa izin Boss.
+# CI lengkap workspace ClipVid:
+# - lint (ubuntu-latest): fmt, clippy, cargo-deny licenses+sources, shellcheck,
+#   validasi JSON Schema (clipvid-spec + clipvid-gates, tanpa fframes).
+# - test-spec (ubuntu-latest): cargo nextest run -p clipvid-spec.
+# - test-gates (ubuntu-latest): cargo nextest run -p clipvid-gates (butuh ffmpeg).
+# - build-full (ubuntu-22.04): compile + lint + test penuh workspace
+#   (clipvid + clipvid-cli, memakai libx264-163 bawaan Ubuntu 22.04).
 
 name: CI
 
@@ -21,6 +13,7 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   lint:
@@ -39,13 +32,11 @@ jobs:
           toolchain: "1.100.1"
           components: clippy, rustfmt
 
-      - name: cargo fmt --check (clipvid-spec)
-        run: cargo fmt --check -p clipvid-spec
+      - name: cargo fmt --check (clipvid-spec + clipvid-gates)
+        run: cargo fmt --check -p clipvid-spec -p clipvid-gates
 
-      - name: cargo clippy (clipvid-spec)
-        # `-D warnings` aktif sejak 7 Des 2026: 7x `collapsible_if` di
-        # crates/clipvid-spec/src/spec.rs sudah dibersihkan (let-chain, P0-1).
-        run: cargo clippy -p clipvid-spec -- -D warnings
+      - name: cargo clippy (clipvid-spec + clipvid-gates)
+        run: cargo clippy -p clipvid-spec -p clipvid-gates --all-targets -- -D warnings
 
       - name: Install cargo-deny
         uses: taiki-e/install-action@cargo-deny
@@ -62,18 +53,17 @@ jobs:
         run: cargo deny check sources
 
       - name: Install shellcheck
-        run: sudo apt-get update && sudo apt-get install -y shellcheck
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends shellcheck
 
       - name: shellcheck
         # Hanya skrip hidup di scripts/. Skrip di fase*/ adalah riwayat
         # beku (tidak dirawat lagi) — tidak ikut dicek.
         run: shellcheck scripts/*.sh
 
-      - name: Validasi JSON spec contoh
-        # Validasi sintaks JSON; validasi SEMANTIK spec (deny_unknown_fields
-        # + aturan isi) ditanggung job test-spec lewat clipvid-spec.
+      - name: Validasi JSON Schema & spec contoh
         run: |
-          python3 -c "import json; json.load(open('crates/clipvid-spec/examples/nyolong/clip.json')); print('clip.json: JSON OK')"
+          python3 -m pip install --quiet jsonschema
+          python3 scripts/validate-schemas.py
 
   test-spec:
     name: test-spec
@@ -81,8 +71,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Lihat catatan di job lint: input `toolchain` eksplisit WAJIB
-      # (run 47679817988 gagal tanpa itu).
       - name: Toolchain Rust (1.100.1 = rust-toolchain.toml)
         uses: dtolnay/rust-toolchain@master
         with:
@@ -90,11 +78,67 @@ jobs:
           components: clippy, rustfmt
 
       - name: Install cargo-nextest
-        # Roadmap terpadu §5.2: nextest memisahkan tes cepat/lambat; tes
-        # deterministik tidak boleh disembunyikan dengan retry. Bila
-        # install-action gagal di masa depan, kembalikan langkah ini ke
-        # `cargo test -p clipvid-spec` (fallback yang didokumentasikan).
         uses: taiki-e/install-action@cargo-nextest
 
       - name: cargo nextest run -p clipvid-spec
         run: cargo nextest run -p clipvid-spec
+
+  test-gates:
+    name: test-gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+
+      - name: Toolchain Rust (1.100.1 = rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: clippy, rustfmt
+
+      - name: Install cargo-nextest
+        uses: taiki-e/install-action@cargo-nextest
+
+      - name: cargo nextest run -p clipvid-gates
+        run: cargo nextest run -p clipvid-gates
+
+  build-full:
+    name: build-full
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install FFmpeg/x264 build & runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config nasm yasm clang libclang-dev libx264-dev ffmpeg
+
+      - name: Toolchain Rust (1.100.1 = rust-toolchain.toml)
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: "1.100.1"
+          components: clippy, rustfmt
+
+      - name: Cache Cargo & FFmpeg prebuilt
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            ~/.cache/ffmpeg-sys-fframes
+            target
+          key: ${{ runner.os }}-ubuntu22-${{ hashFiles('Cargo.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-ubuntu22-
+
+      - name: cargo fmt --check (clipvid + clipvid-cli)
+        run: cargo fmt --check -p clipvid -p clipvid-cli
+
+      - name: cargo clippy (clipvid + clipvid-cli)
+        run: cargo clippy -p clipvid -p clipvid-cli --all-targets -- -D warnings
+
+      - name: cargo test (clipvid + clipvid-cli)
+        run: cargo test -p clipvid -p clipvid-cli

@@ -46,7 +46,7 @@ tunggal tidak boleh dipakai untuk klaim kecepatan maupun deteksi regresi.
 
 ```sh
 cp target/release/clip bench/bin/clip   # verifikasi md5 sebelum render
-./bench/bin/clip --spec fase5e/work/nyolong_5e_clip.json \
+./bench/bin/clip --spec crates/clipvid-spec/examples/nyolong/clip.json \
   --media-dir crates/clipvid-spec/examples/nyolong/media \
   render -o bench/runs/nyolong_run<N>.mp4
 ```
@@ -55,7 +55,7 @@ cp target/release/clip bench/bin/clip   # verifikasi md5 sebelum render
 
 Sisi HyperFrames BELUM diukur ulang di sesi 2026-12-06 (jalur lamanya belum
 tentu jalan di VM ini; di luar scope sesi ini). Rujukan lama 2,5–3,3x
-(ClipVid vs HyperFrames, dari STUDI-RUST.md / catatan audit) dikutip sebagai
+(ClipVid vs HyperFrames, dari `docs/history/STUDI-RUST.md` / catatan audit) dikutip sebagai
 **pengukuran lama, BUKAN hasil baru** — jangan sajikan sebagai hasil sesi ini.
 Perbandingan antar-engine yang sah menunggu pengukuran HyperFrames dengan
 metodologi yang sama (3 run, median, selang-seling, hari yang sama).

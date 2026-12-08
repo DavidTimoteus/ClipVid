@@ -405,27 +405,44 @@ pub fn run_cli() -> std::process::ExitCode {
         dir: &media_dir,
         active: window.is_some(),
     };
-    // P-7 preflight RAM (§9.6): hanya untuk render (default maupun
-    // eksplisit) — perintah lain (frame/strip/inspect/timeline/audio)
-    // tidak decode seluruh audio VOD. Ditolak SEBELUM decode apa pun.
-    // Window mode aktif → kebutuhan dihitung dari span jendela, bukan
-    // durasi VOD penuh (§8.3).
-    let raw_args: Vec<String> = std::env::args().collect();
-    let subcommand = raw_args.iter().find(|a| {
-        matches!(
-            a.as_str(),
-            "render" | "frame" | "strip" | "onion" | "svg" | "timeline" | "inspect"
-                | "audio" | "preview"
-        )
-    });
-    let is_render = subcommand.map(|s| s.as_str()).unwrap_or("render") == "render";
+    // Tentukan concurrency & cache SVG sebelum preflight supaya estimasi RAM
+    // mencerminkan jumlah worker yang benar-benar akan di-spawn.
+    // Default concurrency dibatasi <= 2 (hemat ~240 MB dibanding 4 worker pada
+    // VM shared-core); override lewat CLIPVID_THREADS atau FFRAMES_NUM_THREADS.
+    let concurrency = std::env::var("CLIPVID_THREADS")
+        .ok()
+        .or_else(|| std::env::var("FFRAMES_NUM_THREADS").ok())
+        .and_then(|v| v.parse::<usize>().ok())
+        .filter(|&n| n >= 1)
+        .unwrap_or_else(|| {
+            std::thread::available_parallelism()
+                .map(|n| n.get().clamp(1, 2))
+                .unwrap_or(2)
+        });
+    let svg_cache_capacity = std::env::var("CLIPVID_SVG_CACHE")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or(16);
+
+    // P-7 preflight RAM terkalibrasi (§9.6 + kalibrasi 8 Des): hanya untuk
+    // render (default maupun eksplisit) — perintah lain (frame/strip/inspect/
+    // timeline/audio) tidak merender seluruh rentang. Ditolak SEBELUM decode.
+    let (is_render, range_arg) = match &args.command {
+        None => (true, None),
+        Some(cli::Command::Render(r)) => (true, r.range.as_deref()),
+        Some(_) => (false, None),
+    };
     if is_render {
         let vod_path = media_dir.join(&spec.vod);
-        let pre = match &window {
-            Some(_) => preflight::check_ram_preflight_window(&vod_path, window_span_secs),
-            None => preflight::check_ram_preflight(&vod_path),
-        };
-        if let Err(e) = pre {
+        let render_frames =
+            preflight::estimate_range_frames(range_arg, spec.total_frames, spec.fps);
+        let window_span = window.as_ref().map(|_| window_span_secs);
+        if let Err(e) = preflight::check_ram_preflight_render(
+            &vod_path,
+            render_frames,
+            concurrency,
+            window_span,
+        ) {
             eprintln!("error: {e}");
             return ExitCode::FAILURE;
         }
@@ -500,6 +517,11 @@ pub fn run_cli() -> std::process::ExitCode {
             ..Default::default()
         },
     )
+    .backend(fframes::cpu::CpuRenderingBackend {
+        cache_capacity: svg_cache_capacity,
+        concurrency,
+        text_cache_capacity: 10,
+    })
     .args(args)
     .run()
 }

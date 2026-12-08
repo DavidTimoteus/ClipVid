@@ -152,15 +152,35 @@ fn opt_env(v: &str) -> Value {
 }
 
 /// Tulis run report untuk satu eksekusi `clip`.
-/// - `command`: "render" | "gates".
+/// - `command`: "render" | "chunk-render" | "gates" | "review" | "hits".
 /// - `args`: argv lengkap (argv[0] = binary).
 /// - `t0`: Instant saat perintah mulai.
 /// - `code`: exit code perintah (hanya dipakai untuk field `success`).
 ///
 /// Tidak pernah panic dan tidak pernah mengubah exit code pemanggil.
 pub fn write_run_report(command: &str, args: &[String], t0: Instant, code: ExitCode) {
+    write_run_report_with_details(command, args, t0, code, None, None);
+}
+
+/// Sama seperti [`write_run_report`], dengan `stage_seconds` + `extra`
+/// tambahan yang benar-benar terukur (tidak pernah difabrikasi).
+pub fn write_run_report_with_details(
+    command: &str,
+    args: &[String],
+    t0: Instant,
+    code: ExitCode,
+    stage_seconds: Option<Value>,
+    extra_fields: Option<Map<String, Value>>,
+) {
     let wall = t0.elapsed().as_secs_f64();
-    if let Err(e) = write_run_report_inner(command, args, wall, code == ExitCode::SUCCESS) {
+    if let Err(e) = write_run_report_inner(
+        command,
+        args,
+        wall,
+        code == ExitCode::SUCCESS,
+        stage_seconds,
+        extra_fields,
+    ) {
         eprintln!("warning: gagal menulis run report: {e}");
     }
 }
@@ -170,6 +190,8 @@ fn write_run_report_inner(
     args: &[String],
     wall_seconds: f64,
     success: bool,
+    mut stage_seconds: Option<Value>,
+    extra_fields: Option<Map<String, Value>>,
 ) -> Result<(), String> {
     // run-id: <command>-<epoch> (+ suffix bila bertabrakan di detik yang sama).
     let epoch = SystemTime::now()
@@ -229,10 +251,10 @@ fn write_run_report_inner(
     let mut video_hash: Value = Value::Null;
     let mut audio_hash: Value = Value::Null;
     let mut range: Value = Value::Null;
-    let mut extra = Map::new();
+    let mut extra = extra_fields.unwrap_or_default();
 
     match command {
-        "render" => {
+        "render" | "chunk-render" => {
             // Range render: token berisi ".." setelah subcommand render.
             if let Some(pos) = args.iter().position(|a| a == "render") {
                 for tok in &args[pos + 1..] {
@@ -242,7 +264,7 @@ fn write_run_report_inner(
                     }
                 }
             }
-            // Output: flag -o / --output (fframes render).
+            // Output: flag -o / --output (fframes render / chunk-render).
             let out = flag_value(args, "-o").or_else(|| flag_value(args, "--output"));
             if let Some(out_s) = out {
                 let out_path = PathBuf::from(&out_s);
@@ -295,6 +317,22 @@ fn write_run_report_inner(
                     .get("render_md5")
                     .and_then(|v| v.as_str())
                     .map(|s| s.to_string());
+                if stage_seconds.is_none()
+                    && let Some(results) = rj.get("results").and_then(|v| v.as_array())
+                {
+                    let mut stages = Map::new();
+                    for r in results {
+                        if let (Some(id), Some(es)) = (
+                            r.get("id").and_then(|v| v.as_str()),
+                            r.get("elapsed_s").and_then(|v| v.as_f64()),
+                        ) {
+                            stages.insert(id.to_string(), Value::from(es));
+                        }
+                    }
+                    if !stages.is_empty() {
+                        stage_seconds = Some(Value::Object(stages));
+                    }
+                }
             }
             if let Some(rp) = &render_path {
                 let p = PathBuf::from(rp);
@@ -417,8 +455,12 @@ fn write_run_report_inner(
         "wall_seconds".into(),
         Value::from((wall_seconds * 100.0).round() / 100.0),
     );
-    // Stage timing belum tersedia (tracing §7.2) — null, bukan 0.
-    report.insert("stage_seconds".into(), Value::Null);
+    // Stage timing: diisi dari pengukuran nyata modul pemanggil (chunk-render,
+    // gates) bila tersedia; null jika engine belum mengekspos sub-tahap.
+    report.insert(
+        "stage_seconds".into(),
+        stage_seconds.unwrap_or(Value::Null),
+    );
     report.insert(
         "peak_rss_mb".into(),
         peak_rss_mb().map(Value::from).unwrap_or(Value::Null),

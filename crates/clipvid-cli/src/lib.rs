@@ -7,6 +7,7 @@
 //! `clipvid::run_cli()` (perilaku render template Fase 3 — tidak berubah).
 
 pub mod audio_only;
+pub mod chunk_render;
 pub mod hits;
 pub mod init;
 pub mod review;

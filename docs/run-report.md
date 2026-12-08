@@ -30,7 +30,7 @@ menulis laporan.
 | `range` | Range render, mis. `0s..2s` | `null` |
 | `frames` | `total_frames` dari spec | `null` |
 | `wall_seconds` | Waktu total perintah (detik, 2 desimal) | — |
-| `stage_seconds` | Waktu per tahap (decode/audio/render/encode/mux) | **Selalu `null` sampai tracing (§7.2) mendarat** — engine belum mengeksposnya |
+| `stage_seconds` | Waktu per tahap nyata: `chunk-render` (`plan_s`, `chunks_render_s`, `audio_mix_s`, `concat_mux_s`), `gates` (per-gate `elapsed_s`) | `null` untuk perintah yang sub-tahap internalnya belum diekspos `fframes` (`render` tunggal) |
 | `peak_rss_mb` | VmHWM proses `clip` sendiri (`/proc/self/status`, Linux) — proses anak ffmpeg TIDAK termasuk | `null` |
 | `success` | Exit code perintah 0 atau bukan | — |
 | `output` | `{path, md5, ffprobe}` file output (ffprobe JSON lengkap) | `null` |

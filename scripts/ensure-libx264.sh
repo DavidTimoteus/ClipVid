@@ -15,7 +15,8 @@
 #  source + configure gagal bila symlink sedang hilang. Terbukti
 #  Fase 2, 4 Des ~19:50 WIB.)
 set -euo pipefail
-TARGET_DIR="${CARGO_TARGET_DIR:-$HOME/workspace/motion-klip/super-engine-rust/target}"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+TARGET_DIR="${CARGO_TARGET_DIR:-$REPO/target}"
 # 7 Des 2026 (FIX_TOOLCHAIN §5.4): fase0-trial BUKAN lagi target build —
 # binary produksi di $TARGET_DIR; target trial lama dihapus dari skrip ini.
 # Sumber libx264: /usr dulu, lalu /usr/local, lalu ~/.local/lib (persisten).

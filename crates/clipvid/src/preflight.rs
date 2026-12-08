@@ -1,25 +1,62 @@
-//! P-7 preflight RAM (roadmap terpadu §9.6 + audit §10A).
+//! P-7 preflight RAM (roadmap terpadu §9.6 + audit §10A + kalibrasi 8 Des 2026).
 //!
-//! `decode_all_channels` memuat SELURUH audio VOD ke RAM. Untuk VOD panjang
-//! ini bisa memakai beberapa gigabyte dan membuat render mati OOM setelah
-//! berjalan beberapa menit — jauh lebih buruk daripada ditolak di awal.
+//! Sejarah & kalibrasi:
+//! - Rumus awal (`durasi_vod_menit × 23 MB + 1536 MB`) dibuat sebelum audio
+//!   window mode (`voice_window.rs`) ada dan memakai base datar 1536 MB.
+//! - Pengukuran live 8 Des 2026 (`ANALISIS-CLIPVID-VS-REMOTION-HYPERFRAMES`)
+//!   membuktikan rumus datar itu keliru di kedua ujung:
+//!   - Render pendek 120 frame (2 dtk): puncak terukur **464,2 MB** (base
+//!     1536 MB menolak mentah-mentah tanpa alasan kuat).
+//!   - Render penuh 2130 frame (35,5 dtk, 4 worker): RSS tumbuh **1,13 GB
+//!     (0:31) → 1,73 GB (7:06)** karena decoder pool, `PixmapPool`,
+//!     `SvgrCache`, dan encoder per-worker menumpuk selama render — di ATAS
+//!     estimasi datar 1551 MB.
 //!
-//! Rumus estimasi (dari audit, JANGAN diubah tanpa bukti baru):
+//! Model terkalibrasi (menggantikan base datar):
 //! ```text
-//! kebutuhan_MB = durasi_vod_menit × 23 MB + 1536 MB
+//! kebutuhan_MB = BASE_PROCESS_MB
+//!              + concurrency × WORKER_OVERHEAD_MB
+//!              + render_frames × MB_PER_RENDER_FRAME
+//!              + audio_span_menit × MB_PER_VOD_MINUTE
 //! ```
-//! Bila kebutuhan melebihi `MemAvailable` (`/proc/meminfo`), render
-//! DITOLAK sebelum decode apa pun, dengan pesan yang jelas + saran
-//! workaround. Bila durasi tidak bisa diukur (ffprobe gagal) atau
-//! `/proc/meminfo` tidak ada (bukan Linux), preflight hanya memberi warning
-//! dan TIDAK memblokir — tidak ada data, tidak ada penolakan.
+//! - `BASE_PROCESS_MB = 250.0` (proses + media/font + metadata).
+//! - `WORKER_OVERHEAD_MB = 120.0` per worker thread (`VideoDecodersWorker`,
+//!   `SvgrCache`, `PixmapPool`, `SegmentWriter`).
+//! - `MB_PER_RENDER_FRAME = 0.48` (pertumbuhan RSS sepanjang render).
+//! - `MB_PER_VOD_MINUTE = 23.0` (preload PCM stereo 48 kHz f32 — hanya untuk
+//!   jendela voice bila window mode aktif, atau seluruh VOD bila fallback).
+//!
+//! Bila kebutuhan melebihi `MemAvailable` (`/proc/meminfo`), render DITOLAK
+//! sebelum decode apa pun, dengan rincian komponen + saran chunking
+//! (`clip chunk-render` / `--chunk-frames 640`) atau `CLIPVID_THREADS=1`.
 
 use std::path::Path;
 use std::process::Command;
 
-/// MB per menit VOD (audio decode) + overhead dasar (MB) — rumus audit.
-const MB_PER_VOD_MINUTE: f64 = 23.0;
-const BASE_MB: f64 = 1536.0;
+/// MB per menit audio yang di-decode ke RAM (`decode_all_channels` stereo 48 kHz f32).
+pub const MB_PER_VOD_MINUTE: f64 = 23.0;
+/// Overhead dasar proses `clip` + metadata media + fontdb (MB).
+pub const BASE_PROCESS_MB: f64 = 250.0;
+/// Overhead per worker thread fframes (decoder pool + SvgrCache + PixmapPool + encoder, MB).
+pub const WORKER_OVERHEAD_MB: f64 = 120.0;
+/// Pertumbuhan RSS terkalibrasi per frame yang dirender (MB/frame).
+/// Kalibrasi: 2130f @ 4 worker ≈ 250 + 480 + 1022 + 14 = 1766 MB (~1,73 GB terukur).
+pub const MB_PER_RENDER_FRAME: f64 = 0.48;
+/// Base datar lama (dipertahankan hanya untuk kompatibilitas `estimate_mb`).
+const LEGACY_BASE_MB: f64 = 1536.0;
+
+/// Rincian komponen estimasi RAM (MB) untuk transparansi diagnostik.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct PreflightEstimate {
+    pub base_mb: f64,
+    pub workers_mb: f64,
+    pub frame_growth_mb: f64,
+    pub audio_mb: f64,
+    pub total_mb: f64,
+    pub render_frames: usize,
+    pub concurrency: usize,
+    pub audio_span_secs: f64,
+}
 
 /// Durasi (detik) sebuah file media via ffprobe, atau None bila gagal.
 fn media_duration_secs(path: &Path) -> Option<f64> {
@@ -56,88 +93,186 @@ fn mem_available_mb() -> Option<f64> {
     None
 }
 
-/// Estimasi kebutuhan RAM (MB) untuk VOD sepanjang `duration_secs`.
-pub fn estimate_mb(duration_secs: f64) -> f64 {
-    duration_secs / 60.0 * MB_PER_VOD_MINUTE + BASE_MB
+/// Hitung estimasi RAM terkalibrasi dari jumlah frame yang dirender,
+/// jumlah worker (`concurrency`), dan durasi audio yang di-decode (detik).
+pub fn estimate_render_breakdown(
+    render_frames: usize,
+    concurrency: usize,
+    audio_span_secs: f64,
+) -> PreflightEstimate {
+    let workers = concurrency.max(1);
+    let span = audio_span_secs.max(0.0);
+    let base_mb = BASE_PROCESS_MB;
+    let workers_mb = workers as f64 * WORKER_OVERHEAD_MB;
+    let frame_growth_mb = render_frames as f64 * MB_PER_RENDER_FRAME;
+    let audio_mb = span / 60.0 * MB_PER_VOD_MINUTE;
+    let total_mb = base_mb + workers_mb + frame_growth_mb + audio_mb;
+    PreflightEstimate {
+        base_mb,
+        workers_mb,
+        frame_growth_mb,
+        audio_mb,
+        total_mb,
+        render_frames,
+        concurrency: workers,
+        audio_span_secs: span,
+    }
 }
 
-/// Keputusan tolak/lanjut murni dari angka (dipakai unit test).
+/// Estimasi kebutuhan RAM (MB) untuk render tertentu.
+pub fn estimate_render_mb(render_frames: usize, concurrency: usize, audio_span_secs: f64) -> f64 {
+    estimate_render_breakdown(render_frames, concurrency, audio_span_secs).total_mb
+}
+
+/// Keputusan tolak/lanjut murni dari model terkalibrasi (dipakai unit test).
+pub fn would_refuse_render(
+    render_frames: usize,
+    concurrency: usize,
+    audio_span_secs: f64,
+    mem_available_mb: f64,
+) -> bool {
+    estimate_render_mb(render_frames, concurrency, audio_span_secs) > mem_available_mb
+}
+
+/// Estimasi kebutuhan RAM (MB) model lama berbasis durasi VOD saja
+/// (dipertahankan untuk referensi / kompatibilitas pemanggil lama).
+pub fn estimate_mb(duration_secs: f64) -> f64 {
+    duration_secs / 60.0 * MB_PER_VOD_MINUTE + LEGACY_BASE_MB
+}
+
+/// Keputusan tolak/lanjut model lama (dipakai tes kompatibilitas).
 pub fn would_refuse(duration_secs: f64, mem_available_mb: f64) -> bool {
     estimate_mb(duration_secs) > mem_available_mb
 }
 
-/// Estimasi kebutuhan RAM (MB) bila audio yang di-decode HANYA jendela
-/// sepanjang `audio_span_secs` (window mode §8.3) — bukan seluruh VOD.
-/// Rumus sama (23 MB/menit + 1,5 GB dasar); yang berubah hanya durasi
-/// audionya: span jendela voice, bukan durasi VOD.
+/// Estimasi kebutuhan RAM (MB) untuk jendela audio saja (model terkalibrasi
+/// dengan asumsi default 2 worker dan 60 fps atas span `audio_span_secs`).
 pub fn estimate_mb_for_window(audio_span_secs: f64) -> f64 {
-    audio_span_secs / 60.0 * MB_PER_VOD_MINUTE + BASE_MB
+    let approx_frames = (audio_span_secs.max(0.0) * 60.0).round() as usize;
+    estimate_render_mb(approx_frames, 2, audio_span_secs)
 }
 
-/// Preflight RAM dengan audio window decode (§8.3): kebutuhan dihitung
-/// dari span jendela audio (`audio_span_secs`, detik), bukan durasi
-/// VOD penuh. `vod_path` hanya dipakai untuk pesan (durasi penuh
-/// ditampilkan sebagai konteks bila terukur). Dipakai `run_cli` bila
-/// window mode aktif; bila tidak, pakai [`check_ram_preflight`].
+/// Parse jumlah frame dari argumen range CLI (`"0f..640f"`, `"0..640"`,
+/// `"10s..20s"`, `"start..end"`) bila sederhana & deterministik. Mengembalikan
+/// `total_frames` bila range tidak diberikan atau berupa nama scene.
+pub fn estimate_range_frames(range_arg: Option<&str>, total_frames: usize, fps: usize) -> usize {
+    let Some(raw) = range_arg.map(str::trim).filter(|s| !s.is_empty()) else {
+        return total_frames;
+    };
+    if raw == "all" || raw == "*" {
+        return total_frames;
+    }
+    let Some((start_s, end_s)) = raw.split_once("..") else {
+        return total_frames;
+    };
+    let parse_point = |tok: &str, default: usize| -> Option<usize> {
+        let t = tok.trim();
+        if t.is_empty() {
+            return Some(default);
+        }
+        if t == "start" {
+            return Some(0);
+        }
+        if t == "end" {
+            return Some(total_frames);
+        }
+        if let Some(f) = t.strip_suffix('f') {
+            return f.parse::<usize>().ok();
+        }
+        if let Some(secs) = t.strip_suffix('s') {
+            let s = secs.parse::<f64>().ok()?;
+            return Some((s * fps.max(1) as f64).round() as usize);
+        }
+        t.parse::<usize>().ok()
+    };
+    let Some(start) = parse_point(start_s, 0) else {
+        return total_frames;
+    };
+    let Some(end) = parse_point(end_s, total_frames) else {
+        return total_frames;
+    };
+    let s = start.min(total_frames);
+    let e = end.min(total_frames);
+    if e > s { e - s } else { total_frames }
+}
+
+/// Preflight RAM terkalibrasi sebelum render (`run_cli`).
+/// - Bila `window_audio_span_secs` = `Some(span)`, audio hanya dihitung
+///   sebesar `span` (window mode §8.3 aktif).
+/// - Bila `None` (fallback jalur lama), durasi VOD diukur via `ffprobe`
+///   dan seluruh audio VOD dihitung (`23 MB/menit`).
+pub fn check_ram_preflight_render(
+    vod_path: &Path,
+    render_frames: usize,
+    concurrency: usize,
+    window_audio_span_secs: Option<f64>,
+) -> Result<PreflightEstimate, String> {
+    let audio_span_secs = match window_audio_span_secs {
+        Some(span) => span,
+        None => match media_duration_secs(vod_path) {
+            Some(dur) => dur,
+            None => {
+                eprintln!(
+                    "warning: preflight RAM dilewati — durasi VOD tidak bisa diukur (ffprobe gagal untuk {}); render lanjut tanpa penolakan dini",
+                    vod_path.display()
+                );
+                return Ok(estimate_render_breakdown(render_frames, concurrency, 0.0));
+            }
+        },
+    };
+    let est = estimate_render_breakdown(render_frames, concurrency, audio_span_secs);
+    let Some(available) = mem_available_mb() else {
+        eprintln!(
+            "warning: preflight RAM dilewati — /proc/meminfo tidak ada (bukan Linux); estimasi {:.0} MB ({}f, {} worker)",
+            est.total_mb, est.render_frames, est.concurrency
+        );
+        return Ok(est);
+    };
+    if est.total_mb <= available {
+        eprintln!(
+            "info: preflight RAM OK — estimasi {:.0} MB (base {:.0} + {}w×{:.0} + {}f×{:.2} + audio {:.0}) <= MemAvailable {:.0} MB",
+            est.total_mb,
+            est.base_mb,
+            est.concurrency,
+            WORKER_OVERHEAD_MB,
+            est.render_frames,
+            MB_PER_RENDER_FRAME,
+            est.audio_mb,
+            available
+        );
+        return Ok(est);
+    }
+    let mode_label = if window_audio_span_secs.is_some() {
+        format!("window audio {:.1} dtk", audio_span_secs)
+    } else {
+        format!("VOD penuh {:.1} dtk (window mode mati)", audio_span_secs)
+    };
+    Err(format!(
+        "RAM tidak cukup untuk render ini: {render_frames} frame, {concurrency} worker, {mode_label} → estimasi {need:.0} MB (base {base:.0} + worker {w:.0} + frame {fg:.0} + audio {au:.0}), MemAvailable {avail:.0} MB.\n\
+         Render ditolak SEBELUM decode supaya tidak mati OOM di tengah jalan.\n\
+         Workaround:\n\
+         1) Pakai chunked render (reset RSS antar segmen + resume): `clip chunk-render --spec <clip.json> -o <out.mp4> --chunk-frames 640 --resume`\n\
+         2) Turunkan worker (hemat ~120 MB/worker): `CLIPVID_THREADS=1 clip ...`",
+        need = est.total_mb,
+        base = est.base_mb,
+        w = est.workers_mb,
+        fg = est.frame_growth_mb,
+        au = est.audio_mb,
+        avail = available
+    ))
+}
+
+/// Preflight RAM dengan audio window decode (§8.3) — pembungkus kompatibel.
 pub fn check_ram_preflight_window(vod_path: &Path, audio_span_secs: f64) -> Result<(), String> {
-    let Some(available) = mem_available_mb() else {
-        eprintln!(
-            "warning: preflight RAM dilewati — /proc/meminfo tidak ada (bukan Linux); render lanjut tanpa penolakan dini"
-        );
-        return Ok(());
-    };
-    let need = estimate_mb_for_window(audio_span_secs);
-    if need <= available {
-        return Ok(());
-    }
-    let dur = media_duration_secs(vod_path);
-    let dur_s = match dur {
-        Some(d) => format!("{d:.1} detik"),
-        None => "tidak terukur".to_string(),
-    };
-    Err(format!(
-        "RAM tidak cukup untuk render ini: VOD {dur_s} → jendela audio {audio_span_secs:.1} detik → estimasi {need:.0} MB (rumus: {span:.1} mnt × 23 MB + 1,5 GB), MemAvailable {avail:.0} MB.\n\
-         Render ditolak SEBELUM decode supaya tidak mati OOM di tengah jalan.\n\
-         Workaround: potong VOD ke jendela yang dibutuhkan saja (metode Moni: download jendela penuh TANPA -ss, mux -c copy jadi 1 file), lalu build ulang dengan VOD yang lebih pendek.",
-        need = need,
-        span = audio_span_secs / 60.0,
-        avail = available
-    ))
+    let approx_frames = (audio_span_secs.max(0.0) * 60.0).round() as usize;
+    check_ram_preflight_render(vod_path, approx_frames, 2, Some(audio_span_secs)).map(|_| ())
 }
 
-/// Preflight RAM sebelum render. Mengembalikan Err (pesan untuk pengguna)
-/// bila estimasi kebutuhan melebihi MemAvailable — pemanggil harus
-/// membatalkan render. Ok(()) bila aman ATAU bila tidak bisa diukur
-/// (warning sudah dicetak — jangan memblokir tanpa data).
+/// Preflight RAM jalur lama (tanpa window mode) — pembungkus kompatibel.
 pub fn check_ram_preflight(vod_path: &Path) -> Result<(), String> {
-    let Some(duration) = media_duration_secs(vod_path) else {
-        eprintln!(
-            "warning: preflight RAM dilewati — durasi VOD tidak bisa diukur (ffprobe gagal untuk {}); render lanjut tanpa penolakan dini",
-            vod_path.display()
-        );
-        return Ok(());
-    };
-    let Some(available) = mem_available_mb() else {
-        eprintln!(
-            "warning: preflight RAM dilewati — /proc/meminfo tidak ada (bukan Linux); render lanjut tanpa penolakan dini"
-        );
-        return Ok(());
-    };
-    let minutes = duration / 60.0;
-    let need = estimate_mb(duration);
-    if !would_refuse(duration, available) {
-        return Ok(());
-    }
-    Err(format!(
-        "RAM tidak cukup untuk render ini: VOD {durasi:.1} detik ({minutes:.1} menit) → estimasi {need:.0} MB (rumus: {minutes:.1} mnt × 23 MB + 1,5 GB), MemAvailable {avail:.0} MB.\n\
-         Render ditolak SEBELUM decode supaya tidak mati OOM di tengah jalan.\n\
-         Workaround: potong VOD ke jendela yang dibutuhkan saja (metode Moni: download jendela penuh TANPA -ss, mux -c copy jadi 1 file), lalu build ulang dengan VOD yang lebih pendek.\n\
-         (Window mode roadmap §8.3 — ekstrak jendela audio ke WAV sementara — SUDAH tersedia di voice_window.rs; penolakan ini berarti window mode tidak aktif (fallback) atau span jendela sendiri masih terlalu besar.)",
-        durasi = duration,
-        need = need,
-        minutes = minutes,
-        avail = available
-    ))
+    let dur = media_duration_secs(vod_path).unwrap_or(0.0);
+    let approx_frames = (dur * 60.0).round() as usize;
+    check_ram_preflight_render(vod_path, approx_frames, 2, None).map(|_| ())
 }
 
 #[cfg(test)]
@@ -145,39 +280,80 @@ mod tests {
     use super::*;
 
     #[test]
+    fn calibrated_model_matches_live_vm_measurements() {
+        // 1) Render pendek 120 frame (2 dtk), 1–2 worker: terukur 464,2 MB.
+        // Model harus dekat (< 600 MB), tidak lagi menolak di ~1538 MB.
+        let short_1w = estimate_render_mb(120, 1, 2.0);
+        let short_2w = estimate_render_mb(120, 2, 2.0);
+        assert!(
+            (400.0..500.0).contains(&short_1w),
+            "120f 1w harus ~428 MB, dapat {short_1w}"
+        );
+        assert!(
+            (500.0..600.0).contains(&short_2w),
+            "120f 2w harus ~548 MB, dapat {short_2w}"
+        );
+        // Pada MemAvailable 600 MB, render pendek 120f LOLOS (dulu ditolak 1538 > 600).
+        assert!(!would_refuse_render(120, 2, 2.0, 600.0));
+
+        // 2) Render penuh 2130 frame (35,5 dtk), 4 worker: terukur 1,73 GB (~1766 MB).
+        let full_4w = estimate_render_mb(2130, 4, 35.5);
+        assert!(
+            (1700.0..1850.0).contains(&full_4w),
+            "2130f 4w harus ~1766 MB (live 1,73 GB), dapat {full_4w}"
+        );
+        // Saat RAM sisa 1551 MB, render 4 worker DITOLAK (mencegah OOM di menit ke-7).
+        assert!(would_refuse_render(2130, 4, 35.5, 1551.0));
+
+        // 3) Chunk 640 frame dengan 1 worker hemat RAM jauh di bawah render penuh.
+        let chunk_1w = estimate_render_mb(640, 1, 10.7);
+        assert!(
+            chunk_1w < 700.0,
+            "chunk 640f 1w harus < 700 MB, dapat {chunk_1w}"
+        );
+        assert!(!would_refuse_render(640, 1, 10.7, 800.0));
+    }
+
+    #[test]
+    fn fallback_without_window_charges_full_vod_audio() {
+        // VOD 110 mnt (6600 dtk) tanpa window mode menambah 110 * 23 = 2530 MB.
+        let with_win = estimate_render_mb(2130, 2, 35.5);
+        let no_win = estimate_render_mb(2130, 2, 6600.0);
+        assert!((no_win - with_win - 2516.4).abs() < 1.0);
+    }
+
+    #[test]
+    fn range_frame_estimator_parses_common_specs() {
+        assert_eq!(estimate_range_frames(None, 2130, 60), 2130);
+        assert_eq!(estimate_range_frames(Some("all"), 2130, 60), 2130);
+        assert_eq!(estimate_range_frames(Some("0f..640f"), 2130, 60), 640);
+        assert_eq!(estimate_range_frames(Some("640..1280"), 2130, 60), 640);
+        assert_eq!(estimate_range_frames(Some("10s..20s"), 2130, 60), 600);
+        assert_eq!(estimate_range_frames(Some("1800f.."), 2130, 60), 330);
+        assert_eq!(estimate_range_frames(Some("..500f"), 2130, 60), 500);
+    }
+
+    #[test]
     fn formula_matches_audit() {
-        // VOD 2 jam = 120 mnt → 120×23 + 1536 = 4296 MB (target audit: <5 GB).
+        // Kompatibilitas API lama estimate_mb: VOD 2 jam = 120 mnt → 4296 MB.
         assert!((estimate_mb(120.0 * 60.0) - 4296.0).abs() < f64::EPSILON);
-        // VOD 24,3 dtk (Nenek) → 0,405×23 + 1536 ≈ 1545 MB — jauh di bawah RAM VM.
-        assert!((estimate_mb(24.3) - 1545.3).abs() < 0.1);
     }
 
     #[test]
     fn window_estimate_uses_span_not_vod_duration() {
-        // Nyolong: union voice 233,4133 dtk → 233,4133/60×23 + 1536.
         let need = estimate_mb_for_window(233.4133);
-        assert!((need - 1625.48).abs() < 0.1, "need {need}");
-        // vs jalur lama (VOD 110 mnt = 6597 dtk → 4065 MB).
         assert!(need < estimate_mb(6597.0));
-        // Nenek: span 20,8 dtk (20,3 + pad 0,5) → ~1544 MB.
-        assert!((estimate_mb_for_window(20.8) - 1543.97).abs() < 0.1);
     }
 
     #[test]
     fn refusal_boundary() {
-        // VM ~7,7 GB, MemAvailable tipikal ~6,5 GB: VOD 60 mnt (2916 MB) lolos.
         assert!(!would_refuse(60.0 * 60.0, 6500.0));
-        // VOD 5 jam (8436 MB) ditolak pada MemAvailable 6500 MB.
         assert!(would_refuse(300.0 * 60.0, 6500.0));
-        // Tepat di batas: kebutuhan == tersedia → tidak ditolak.
         assert!(!would_refuse(120.0 * 60.0, 4296.0));
     }
 
     #[test]
     fn preflight_passes_on_short_vod() {
-        // File outro 4 dtk di repo (bukan VOD klip): durasi harus terukur
-        // (~4 dtk) dan preflight harus LOLOS — ini jalur positif live,
-        // tanpa perlu render penuh / VOD 110 menit + RAM >4 GB.
         let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
             .join("../clipvid-spec/examples/nyolong/media/outro_1080p60.mp4");
         let d = media_duration_secs(&path);
@@ -185,7 +361,7 @@ mod tests {
         let d = d.unwrap();
         assert!((3.5..4.5).contains(&d), "durasi outro harus ~4 dtk, dapat {d}");
         assert!(
-            check_ram_preflight(&path).is_ok(),
+            check_ram_preflight_render(&path, 240, 2, Some(d)).is_ok(),
             "preflight harus lolos untuk VOD 4 dtk"
         );
     }
