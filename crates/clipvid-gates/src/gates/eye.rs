@@ -3,10 +3,10 @@
 //! 4x3. PASS = semua probe angka lolos. `eye_check_human_required: true`
 //! SELALU — verdict final tetap mata manusia (aturan Motion Klip).
 
+use super::FrameCache;
 use super::pixels::{contact_sheet, frame_luma, load_rgb};
 use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
-use super::FrameCache;
 use serde_json::json;
 use std::path::PathBuf;
 

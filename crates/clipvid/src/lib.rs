@@ -454,9 +454,7 @@ pub fn run_cli() -> std::process::ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let folder = match fframes::MediaDirectory::read_folder(
-        media_dir.to_str().unwrap_or("media"),
-    ) {
+    let folder = match fframes::MediaDirectory::read_folder(media_dir.to_str().unwrap_or("media")) {
         Ok(f) => f,
         Err(e) => {
             eprintln!("error: read media folder {}: {e}", media_dir.display());

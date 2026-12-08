@@ -3,10 +3,10 @@
 //! ukur luma crop gameplay + luma full-frame. FAIL bila satu frame pun
 //! di bawah ambang absolut spec. Ambang absolut (bukan relatif).
 
+use super::FrameCache;
 use super::pixels::{frame_luma, load_rgb};
 use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
-use super::FrameCache;
 use serde_json::json;
 
 pub fn gate_blackhole(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, String> {

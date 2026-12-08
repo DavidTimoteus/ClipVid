@@ -13,12 +13,10 @@
 //! (fin) diambil dari cache ekstraksi gabungan (`all_*`, byte-identik
 //! dengan ekstraksi per-gerbang Python — Stage 1).
 
-use super::pixels::{crop_gray, load_luma, probe_luma_diff, resize_lanczos_pil};
-use super::report::{
-    GateResult, check, margin_and, margin_or, py_round, rel_le,
-};
-use super::spec::GatesSpec;
 use super::FrameCache;
+use super::pixels::{crop_gray, load_luma, probe_luma_diff, resize_lanczos_pil};
+use super::report::{GateResult, check, margin_and, margin_or, py_round, rel_le};
+use super::spec::GatesSpec;
 use serde_json::json;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -42,8 +40,7 @@ pub fn vod_idxs(spec: &GatesSpec) -> Result<Vec<i64>, String> {
         .ok_or("spec tidak punya field `probes`")?;
     let mut out = vec![];
     for c in &probes.points {
-        let v = clip_to_vod(spec, *c)
-            .ok_or(format!("probe clip {c} di luar segmen (segments)"))?;
+        let v = clip_to_vod(spec, *c).ok_or(format!("probe clip {c} di luar segmen (segments)"))?;
         out.push((v * 60.0).round() as i64);
     }
     Ok(out)
@@ -67,7 +64,9 @@ pub fn legacy_src_paths(spec: &GatesSpec) -> Option<BTreeMap<i64, PathBuf>> {
     let idxs = vod_idxs(spec).ok()?;
     let mut out = BTreeMap::new();
     for (i, _) in probes.points.iter().enumerate() {
-        let name = legacy.pattern.replacen("{:02d}", &format!("{:02}", i + 1), 1);
+        let name = legacy
+            .pattern
+            .replacen("{:02d}", &format!("{:02}", i + 1), 1);
         let p = PathBuf::from(&legacy.dir).join(name);
         if !p.is_file() {
             return None;
@@ -102,16 +101,18 @@ pub fn gate_frame_identity(
         let fin_path = fin_frames
             .get(clip)
             .ok_or(format!("frame render {clip} tidak ada di cache ekstraksi"))?;
-        let src_path = src_frames
-            .get(&idxs[i])
-            .ok_or(format!("frame VOD {} tidak ada di cache/ekstraksi src", idxs[i]))?;
+        let src_path = src_frames.get(&idxs[i]).ok_or(format!(
+            "frame VOD {} tidak ada di cache/ekstraksi src",
+            idxs[i]
+        ))?;
         let fin = load_luma(fin_path)?;
         let src = load_luma(src_path)?;
         let fr = crop_gray(&fin, probes.crop_final);
         let sc = crop_gray(&src, probes.crop_src);
         let sr = resize_lanczos_pil(&sc, rw as u32, rh as u32);
         let (d, r) = probe_luma_diff(&fr, &sr);
-        let (mut dv, mut rv) = (None, None);        if let Some(v5map) = v5_frames {
+        let (mut dv, mut rv) = (None, None);
+        if let Some(v5map) = v5_frames {
             let ref_path = v5map
                 .get(clip)
                 .ok_or(format!("frame v5 {clip} tidak ada di cache ekstraksi"))?;
@@ -134,10 +135,9 @@ pub fn gate_frame_identity(
         // penengah (vs_ref vs max_diff, dan r vs arbiter_max_r).
         let direct_margin = rel_le(d, probes.max_diff);
         let arbiter_margin = match (dv, rv) {
-            (Some(dd), Some(_)) => margin_and(
-                rel_le(dd, probes.max_diff),
-                rel_le(r, probes.arbiter_max_r),
-            ),
+            (Some(dd), Some(_)) => {
+                margin_and(rel_le(dd, probes.max_diff), rel_le(r, probes.arbiter_max_r))
+            }
             _ => f64::NAN,
         };
         gate_margin = margin_and(gate_margin, margin_or(direct_margin, arbiter_margin));
@@ -211,7 +211,11 @@ mod tests {
     fn clip_to_vod_matches_python_segments() {
         // Segments Nyolong: [0,452,949.92], [452,532,1004.76], [532,774,1179.3].
         let spec = GatesSpec {
-            segments: vec![[0.0, 452.0, 949.92], [452.0, 532.0, 1004.76], [532.0, 774.0, 1179.3]],
+            segments: vec![
+                [0.0, 452.0, 949.92],
+                [452.0, 532.0, 1004.76],
+                [532.0, 774.0, 1179.3],
+            ],
             ..Default::default()
         };
         // Python: clip 200 -> 949.92 + 200/60 = 953.2533; vod_idx 57195.

@@ -445,15 +445,11 @@ fn run_chunk_render_inner(a: &ChunkRenderArgs, report: &mut ChunkRunReport) -> R
                 chunks_dir.display()
             ));
         }
-        if existing.total_frames != spec.total_frames
-            || existing.max_chunk_frames != a.chunk_frames
+        if existing.total_frames != spec.total_frames || existing.max_chunk_frames != a.chunk_frames
         {
             return Err(format!(
                 "manifest resume tidak cocok: parameter berubah (frames {}/{} vs {}/{})",
-                existing.total_frames,
-                existing.max_chunk_frames,
-                spec.total_frames,
-                a.chunk_frames
+                existing.total_frames, existing.max_chunk_frames, spec.total_frames, a.chunk_frames
             ));
         }
         existing

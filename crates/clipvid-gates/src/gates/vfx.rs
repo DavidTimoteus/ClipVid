@@ -2,10 +2,10 @@
 //! Pixel check di frame final asli: sticker merah, cash-pop emas,
 //! badge hijau, gold flash luma lift (mask lingkaran np.mgrid).
 
+use super::FrameCache;
 use super::pixels::{circle_luma, frac_where, load_rgb};
 use super::report::{GateResult, check, margin_and, py_round, rel_ge};
 use super::spec::GatesSpec;
-use super::FrameCache;
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -19,9 +19,10 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
 
     for s in &vfx.stickers {
         let (x, y, pop) = (s[0], s[1], s[2]);
-        let path = frames
-            .get(&(pop + 10))
-            .ok_or(format!("frame sticker {} tidak ada di cache ekstraksi", pop + 10))?;
+        let path = frames.get(&(pop + 10)).ok_or(format!(
+            "frame sticker {} tidak ada di cache ekstraksi",
+            pop + 10
+        ))?;
         let img = load_rgb(path)?;
         let red = frac_where(&img, y, y + 92, x, x + 279, |r, g, b| {
             r > 180 && g < 80 && b < 80
@@ -39,12 +40,15 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         ));
     }
     if let Some(cp) = &vfx.cash_pop {
-        let path = frames
-            .get(&cp.frame)
-            .ok_or(format!("frame cash-pop {} tidak ada di cache ekstraksi", cp.frame))?;
+        let path = frames.get(&cp.frame).ok_or(format!(
+            "frame cash-pop {} tidak ada di cache ekstraksi",
+            cp.frame
+        ))?;
         let img = load_rgb(path)?;
         let [y0, y1, x0, x1] = cp.box_;
-        let gold = frac_where(&img, y0, y1, x0, x1, |r, g, b| r > 200 && g > 180 && b < 100);
+        let gold = frac_where(&img, y0, y1, x0, x1, |r, g, b| {
+            r > 200 && g > 180 && b < 100
+        });
         let ok = gold > cp.min_frac;
         n_ok += ok as usize;
         gate_margin = margin_and(gate_margin, rel_ge(gold, cp.min_frac));
@@ -58,12 +62,15 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         ));
     }
     if let Some(bd) = &vfx.badge {
-        let path = frames
-            .get(&bd.frame)
-            .ok_or(format!("frame badge {} tidak ada di cache ekstraksi", bd.frame))?;
+        let path = frames.get(&bd.frame).ok_or(format!(
+            "frame badge {} tidak ada di cache ekstraksi",
+            bd.frame
+        ))?;
         let img = load_rgb(path)?;
         let [y0, y1, x0, x1] = bd.box_;
-        let grn = frac_where(&img, y0, y1, x0, x1, |r, g, b| r < 100 && g > 180 && b < 150);
+        let grn = frac_where(&img, y0, y1, x0, x1, |r, g, b| {
+            r < 100 && g > 180 && b < 150
+        });
         let ok = grn > bd.min_frac;
         n_ok += ok as usize;
         gate_margin = margin_and(gate_margin, rel_ge(grn, bd.min_frac));
@@ -77,12 +84,14 @@ pub fn gate_vfx(spec: &GatesSpec, frames: &FrameCache) -> Result<GateResult, Str
         ));
     }
     if let Some(fl) = &vfx.flash {
-        let p0 = frames
-            .get(&fl.f0)
-            .ok_or(format!("frame flash f0 {} tidak ada di cache ekstraksi", fl.f0))?;
-        let p1 = frames
-            .get(&fl.f1)
-            .ok_or(format!("frame flash f1 {} tidak ada di cache ekstraksi", fl.f1))?;
+        let p0 = frames.get(&fl.f0).ok_or(format!(
+            "frame flash f0 {} tidak ada di cache ekstraksi",
+            fl.f0
+        ))?;
+        let p1 = frames.get(&fl.f1).ok_or(format!(
+            "frame flash f1 {} tidak ada di cache ekstraksi",
+            fl.f1
+        ))?;
         let a0 = load_rgb(p0)?;
         let a1 = load_rgb(p1)?;
         // np.mgrid[0:1920, 0:1080]: yy=baris, xx=kolom; center=[cx, cy].

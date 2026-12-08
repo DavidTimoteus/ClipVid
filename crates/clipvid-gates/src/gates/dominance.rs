@@ -189,9 +189,7 @@ mod tests {
         let n = 48000usize;
         let a: Vec<f64> = (0..n).map(|i| ((i as f64) * 0.01).sin()).collect();
         let mut b = vec![0.0f64; n];
-        for i in 100..n {
-            b[i] = a[i - 100];
-        }
+        b[100..n].copy_from_slice(&a[..(n - 100)]);
         let (ms, peak) = xcorr_lag(&a, &b);
         // b[n] = a[n-100] (b tertinggal 100 sampel) -> cc maksimal di
         // lag -100 sampel = -2.083 ms (terverifikasi numpy: -2.0833, r 0.998).

@@ -21,6 +21,7 @@
 //!   sama sekali — `build_ctx` Python (decode f1/v5/raw eager) tidak
 //!   dibangun, jadi tidak ada double-decode (Tugas 4 Stage 3).
 
+use super::FrameCache;
 use super::audio::AudioCtx;
 use super::bgm;
 use super::blackhole;
@@ -36,7 +37,6 @@ use super::sfx;
 use super::spec::GatesSpec;
 use super::vfx;
 use super::word_audit;
-use super::FrameCache;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -82,11 +82,7 @@ pub struct NativeRun {
 /// butuh frame. Tiap gerbang yang exception (di Python: try/except →
 /// status ERROR) di sini juga jadi GateResult ERROR, bukan panic —
 /// suite tidak boleh mati karena satu gerbang.
-pub fn run_native(
-    spec: &GatesSpec,
-    native: &[&str],
-    workdir: &Path,
-) -> NativeRun {
+pub fn run_native(spec: &GatesSpec, native: &[&str], workdir: &Path) -> NativeRun {
     let mut invocations = 0usize;
     let mut frames_extracted = 0usize;
 
@@ -119,11 +115,7 @@ pub fn run_native(
     let mut src_frames: BTreeMap<i64, PathBuf> = BTreeMap::new();
     let mut src_error: Option<String> = None;
     if native.contains(&"G7") {
-        if let Some(v5_path) = spec
-            .references
-            .as_ref()
-            .and_then(|r| r.v5_final.clone())
-        {
+        if let Some(v5_path) = spec.references.as_ref().and_then(|r| r.v5_final.clone()) {
             match ffmpeg::extract_frames(
                 &v5_path,
                 &frame_identity::needed_frames(spec),
@@ -146,15 +138,13 @@ pub fn run_native(
                     .map(|r| r.vod.clone())
                     .unwrap_or_default();
                 match frame_identity::vod_idxs(spec) {
-                    Ok(idxs) => {
-                        match ffmpeg::extract_frames(&vod, &idxs, "src", workdir) {
-                            Ok(m) => {
-                                invocations += 1;
-                                src_frames = m;
-                            }
-                            Err(e) => src_error = Some(e),
+                    Ok(idxs) => match ffmpeg::extract_frames(&vod, &idxs, "src", workdir) {
+                        Ok(m) => {
+                            invocations += 1;
+                            src_frames = m;
                         }
-                    }
+                        Err(e) => src_error = Some(e),
+                    },
                     Err(e) => src_error = Some(e),
                 }
             }
@@ -191,47 +181,40 @@ pub fn run_native(
     let mut audio_ctx_recorded = false;
     let last_audio_gate = ["G1", "G2", "G4", "G5"]
         .into_iter()
-        .filter(|g| native.contains(g))
-        .next_back();
-    for gid in ["G1", "G2", "G3", "G4", "G5", "G6", "G6b", "G7", "G8", "G9", "G10"] {
+        .rfind(|g| native.contains(g));
+    for gid in [
+        "G1", "G2", "G3", "G4", "G5", "G6", "G6b", "G7", "G8", "G9", "G10",
+    ] {
         if !native.contains(&gid) {
             continue;
         }
         let t0 = Instant::now();
         let res: Result<GateResult, String> = (|| {
-            if let Some(e) = &extract_error {
-                if matches!(gid, "G6b" | "G7" | "G8" | "G9" | "G10") {
-                    return Err(format!("ekstraksi frame gabungan gagal: {e}"));
-                }
+            if let Some(e) = &extract_error
+                && matches!(gid, "G6b" | "G7" | "G8" | "G9" | "G10")
+            {
+                return Err(format!("ekstraksi frame gabungan gagal: {e}"));
             }
-            if let Some(e) = &audio_error {
-                if matches!(gid, "G1" | "G2" | "G4" | "G5") {
-                    return Err(format!("konteks audio gagal: {e}"));
-                }
+            if let Some(e) = &audio_error
+                && matches!(gid, "G1" | "G2" | "G4" | "G5")
+            {
+                return Err(format!("konteks audio gagal: {e}"));
             }
             match gid {
                 "G1" => {
-                    let c = audio_ctx
-                        .as_mut()
-                        .ok_or("konteks audio tidak dibangun")?;
+                    let c = audio_ctx.as_mut().ok_or("konteks audio tidak dibangun")?;
                     sfx::gate_sfx(c)
                 }
                 "G2" => {
-                    let c = audio_ctx
-                        .as_mut()
-                        .ok_or("konteks audio tidak dibangun")?;
+                    let c = audio_ctx.as_mut().ok_or("konteks audio tidak dibangun")?;
                     bgm::gate_bgm(c)
                 }
                 "G4" => {
-                    let c = audio_ctx
-                        .as_mut()
-                        .ok_or("konteks audio tidak dibangun")?;
+                    let c = audio_ctx.as_mut().ok_or("konteks audio tidak dibangun")?;
                     dominance::gate_dominance(c)
                 }
                 "G5" => {
-                    let c = audio_ctx
-                        .as_mut()
-                        .ok_or("konteks audio tidak dibangun")?;
+                    let c = audio_ctx.as_mut().ok_or("konteks audio tidak dibangun")?;
                     word_audit::gate_word_audit(c)
                 }
                 "G6" => {
@@ -284,12 +267,10 @@ pub fn run_native(
         }
     }
 
-    if !audio_ctx_recorded {
-        if let Some(c) = audio_ctx.take() {
-            audio_files = c.audio_files_decoded();
-            audio_hits = c.cache_hits;
-            invocations += c.ffmpeg_invocations;
-        }
+    if !audio_ctx_recorded && let Some(c) = audio_ctx.take() {
+        audio_files = c.audio_files_decoded();
+        audio_hits = c.cache_hits;
+        invocations += c.ffmpeg_invocations;
     }
 
     NativeRun {

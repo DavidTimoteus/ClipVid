@@ -71,6 +71,8 @@ pub struct Decomp {
     pub f1_dialog_rms: f64,
 }
 
+type BandCache = HashMap<(SignalId, (i64, i64)), Rc<Vec<f64>>>;
+
 /// Konteks audio bersama satu run native: f1 + raw + kata + cache.
 pub struct AudioCtx {
     pub spec: GatesSpec,
@@ -81,8 +83,8 @@ pub struct AudioCtx {
     pub v5: Option<Rc<Vec<f32>>>,
     pub words: Vec<Word>,
     audio_cache: HashMap<String, Rc<Vec<f32>>>,
-    band_cache: HashMap<(SignalId, (i64, i64)), Rc<Vec<f64>>>,
-    env_cache: HashMap<(SignalId, (i64, i64)), Rc<Vec<f64>>>,
+    band_cache: BandCache,
+    env_cache: BandCache,
     decomp: Option<Rc<Decomp>>,
     /// Jumlah invokasi ffmpeg decode_audio sisi Rust (untuk laporan).
     pub ffmpeg_invocations: usize,
@@ -197,12 +199,7 @@ impl AudioCtx {
 
     /// `C.band(a, lo, hi)` — sosfiltfilt atas sinyal, SEKALI per
     /// (sinyal, pita) per run.
-    pub fn band(
-        &mut self,
-        sig: &SignalId,
-        lo: i64,
-        hi: i64,
-    ) -> Result<Rc<Vec<f64>>, String> {
+    pub fn band(&mut self, sig: &SignalId, lo: i64, hi: i64) -> Result<Rc<Vec<f64>>, String> {
         let key = (sig.clone(), (lo, hi));
         if let Some(v) = self.band_cache.get(&key) {
             self.cache_hits.0 += 1;
@@ -232,12 +229,7 @@ impl AudioCtx {
 
     /// `C.env(a, lo, hi)` — RMS per frame (SPF) dari sinyal ter-band,
     /// SEKALI per (sinyal, pita) per run.
-    pub fn env(
-        &mut self,
-        sig: &SignalId,
-        lo: i64,
-        hi: i64,
-    ) -> Result<Rc<Vec<f64>>, String> {
+    pub fn env(&mut self, sig: &SignalId, lo: i64, hi: i64) -> Result<Rc<Vec<f64>>, String> {
         let key = (sig.clone(), (lo, hi));
         if let Some(v) = self.env_cache.get(&key) {
             self.cache_hits.1 += 1;
@@ -265,8 +257,8 @@ impl AudioCtx {
         for [a, b] in &dec.dialog_windows_frames {
             let s = (*a as usize * SPF).min(l);
             let e = (*b as usize * SPF).min(l);
-            for i in s..e {
-                mask[i] = true;
+            if s < e {
+                mask[s..e].fill(true);
             }
         }
         let mut num = 0.0f64;
@@ -458,11 +450,9 @@ pub fn wav_corr(tb: &[f64], rb: &[f64], start: i64, dur_f: i64) -> (f64, i64) {
 
 /// `C.load_words` — baca WORDS dari words.js (`window.X = {...}`).
 pub fn load_words(path: &str) -> Result<Vec<Word>, String> {
-    let s = std::fs::read_to_string(path)
-        .map_err(|e| format!("gagal membaca words {path}: {e}"))?;
-    let a = s
-        .find('{')
-        .ok_or(format!("words {path}: tidak ada '{{'"))?;
+    let s =
+        std::fs::read_to_string(path).map_err(|e| format!("gagal membaca words {path}: {e}"))?;
+    let a = s.find('{').ok_or(format!("words {path}: tidak ada '{{'"))?;
     let b = s
         .rfind('}')
         .ok_or(format!("words {path}: tidak ada '}}'"))?;
@@ -541,10 +531,8 @@ mod tests {
     fn load_words_reads_both_clips() {
         // Tes portabel dengan fixture words.js deterministik (berjalan di CI /
         // mesin mana pun tanpa bergantung file VM /home/hatch/...).
-        let tmp = std::env::temp_dir().join(format!(
-            "clipvid-gates-words-{}.js",
-            std::process::id()
-        ));
+        let tmp =
+            std::env::temp_dir().join(format!("clipvid-gates-words-{}.js", std::process::id()));
         std::fs::write(
             &tmp,
             r#"window.WORDS_DATA = {"WORDS": [

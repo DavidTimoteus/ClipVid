@@ -455,7 +455,8 @@ pub fn render_captions_v5<'a>(
                     if w.state == WordState::Spoken && dt_end >= 0.0 && dt_end < settle_sec {
                         let u = dt_end / settle_sec;
                         settling_u = Some(u);
-                        let (s, d, r) = word_pop(t - w.start.unwrap_or(end), w.token_index % 2 == 0);
+                        let (s, d, r) =
+                            word_pop(t - w.start.unwrap_or(end), w.token_index % 2 == 0);
                         scale = s * (1.0 - u) + u;
                         dy = d * (1.0 - u);
                         rot = r * (1.0 - u);
@@ -478,7 +479,11 @@ pub fn render_captions_v5<'a>(
                 // Isi kata: settling = crossfade emas (teks tampil) → putih
                 // (teks asli); selain itu 1 lapis sesuai state.
                 let content: Svgr = if let Some(u) = settling_u {
-                    let active_kind = if hero { GlossKind::Hero } else { GlossKind::Active };
+                    let active_kind = if hero {
+                        GlossKind::Hero
+                    } else {
+                        GlossKind::Active
+                    };
                     svgr!(
                         <g>
                             <g opacity={1.0 - u}>{gloss_word_svg(display, active_kind, *size, &style.font)}</g>
@@ -486,7 +491,11 @@ pub fn render_captions_v5<'a>(
                         </g>
                     )
                 } else {
-                    let text = if kind == GlossKind::Settled { w.text } else { display.as_str() };
+                    let text = if kind == GlossKind::Settled {
+                        w.text
+                    } else {
+                        display.as_str()
+                    };
                     gloss_word_svg(text, kind, *size, &style.font)
                 };
                 nodes.push(svgr!(
@@ -656,8 +665,7 @@ impl Scene for SegmentScene<'_> {
         // `dur` HARUS panjang scene SEBENARNYA (nominal + 30f bila fade_in)
         // — lihat header file (lubang hitam Fase 1 §6.3).
         let overlap_frames = (FPS * DISSOLVE_SEC).round() as usize;
-        let dur =
-            (self.frames + if self.fade_in { overlap_frames } else { 0 }) as f64 / FPS;
+        let dur = (self.frames + if self.fade_in { overlap_frames } else { 0 }) as f64 / FPS;
         // Cross-dissolve linear 0,5 dtk: fade-in di awal, fade-out di akhir.
         let mut op = 1.0;
         if self.fade_in && t < DISSOLVE_SEC {
@@ -694,9 +702,7 @@ impl Scene for SegmentScene<'_> {
                 } else if t < z.hold_until + z.release_frames as f64 / FPS {
                     z.scale
                         - (z.scale - 1.0)
-                            * ease_in_out(
-                                (t - z.hold_until) / (z.release_frames as f64 / FPS),
-                            )
+                            * ease_in_out((t - z.hold_until) / (z.release_frames as f64 / FPS))
                 } else {
                     1.0
                 }
@@ -830,10 +836,7 @@ pub fn sticker_svg<'a>(style: &'a StickerStyle, s: &'a StickerSpec, g: usize) ->
         op = f.clamp(0.0, 1.0);
     }
     let tf = around(cx, cy, scale, s.rot_deg);
-    let (tx, ty) = (
-        x + style.text_offset[0],
-        y + style.text_offset[1],
-    );
+    let (tx, ty) = (x + style.text_offset[0], y + style.text_offset[1]);
     // §8.6: isi di dalam `isolation="isolate"` TIDAK berubah antar
     // frame (semua angka dari spec; animasi hanya di wrapper luar
     // `opacity`/`transform`) — SvgrCache memakai ulang raster-nya
@@ -908,8 +911,7 @@ pub fn cash_pop_svg<'a>(c: &'a CashPopSpec, g: usize) -> Svgr<'a> {
     } else if g < c.pop_frame + 8 {
         scale = 1.5 - 0.3 * (g - (c.pop_frame + 5)) as f64 / 3.0;
     } else if g >= c.out_start_frame {
-        op = (1.0 - (g - c.out_start_frame) as f64
-            / (c.out_end_frame - c.out_start_frame) as f64)
+        op = (1.0 - (g - c.out_start_frame) as f64 / (c.out_end_frame - c.out_start_frame) as f64)
             .clamp(0.0, 1.0);
     }
     let tf = around(cx, cy, scale, 0.0);
@@ -938,9 +940,7 @@ pub fn gold_flash_opacity(flash: &GoldFlashSpec, g: usize) -> f64 {
     } else if g < flash.frame + flash.rise_frames {
         flash.peak * (g - flash.frame) as f64 / flash.rise_frames as f64
     } else {
-        flash.peak
-            * (1.0
-                - (g - flash.frame - flash.rise_frames) as f64 / flash.fall_frames as f64)
+        flash.peak * (1.0 - (g - flash.frame - flash.rise_frames) as f64 / flash.fall_frames as f64)
     }
 }
 

@@ -59,16 +59,14 @@ impl SosBank {
             .and_then(|f| f.as_object())
             .ok_or("sos_coefficients.json: field `filters` hilang")?;
         for (key, v) in obj {
-            let n_sections = v
-                .get("n_sections")
-                .and_then(|n| n.as_u64())
-                .ok_or(format!("filter {key}: n_sections hilang"))?
-                as usize;
+            let n_sections =
+                v.get("n_sections")
+                    .and_then(|n| n.as_u64())
+                    .ok_or(format!("filter {key}: n_sections hilang"))? as usize;
             let padlen = v
                 .get("padlen")
                 .and_then(|n| n.as_u64())
-                .ok_or(format!("filter {key}: padlen hilang"))?
-                as usize;
+                .ok_or(format!("filter {key}: padlen hilang"))? as usize;
             let sos = v
                 .get("sos")
                 .and_then(|s| s.as_array())
@@ -122,9 +120,9 @@ impl SosBank {
     }
 
     pub fn get(&self, key: &str) -> Result<&SosFilter, String> {
-        self.filters
-            .get(key)
-            .ok_or(format!("filter SOS '{key}' tidak ada di sos_coefficients.json (jalankan tools/bake_sos.py)"))
+        self.filters.get(key).ok_or(format!(
+            "filter SOS '{key}' tidak ada di sos_coefficients.json (jalankan tools/bake_sos.py)"
+        ))
     }
 
     pub fn band(&self, lo: i64, hi: i64) -> Result<&SosFilter, String> {
@@ -217,10 +215,7 @@ pub fn sosfiltfilt(filter: &SosFilter, x: &[f64]) -> Result<Vec<f64>, String> {
     }
     let zi = sosfilt_zi(&filter.sections);
     // Maju, zi dikali sampel pertama ext.
-    let zi_f: Vec<[f64; 2]> = zi
-        .iter()
-        .map(|z| [z[0] * ext[0], z[1] * ext[0]])
-        .collect();
+    let zi_f: Vec<[f64; 2]> = zi.iter().map(|z| [z[0] * ext[0], z[1] * ext[0]]).collect();
     let y1 = sosfilt(&filter.sections, &ext, &zi_f);
     // Mundur, zi dikali sampel terakhir output maju.
     let y1_last = *y1.last().unwrap();
@@ -228,7 +223,11 @@ pub fn sosfiltfilt(filter: &SosFilter, x: &[f64]) -> Result<Vec<f64>, String> {
         .iter()
         .map(|z| [z[0] * y1_last, z[1] * y1_last])
         .collect();
-    let mut y2 = sosfilt(&filter.sections, &y1.iter().rev().copied().collect::<Vec<_>>(), &zi_b);
+    let mut y2 = sosfilt(
+        &filter.sections,
+        &y1.iter().rev().copied().collect::<Vec<_>>(),
+        &zi_b,
+    );
     y2.reverse();
     // Potong edge tiap sisi.
     Ok(y2[edge..edge + n].to_vec())
@@ -239,10 +238,7 @@ mod tests {
     use super::*;
 
     fn verify_fixture() -> Value {
-        let path = format!(
-            "{}/specs/sos_verify.json",
-            env!("CARGO_MANIFEST_DIR")
-        );
+        let path = format!("{}/specs/sos_verify.json", env!("CARGO_MANIFEST_DIR"));
         let text = std::fs::read_to_string(&path)
             .expect("specs/sos_verify.json harus ada (dibuat tools/bake_sos.py)");
         serde_json::from_str(&text).expect("sos_verify.json valid")
@@ -267,7 +263,10 @@ mod tests {
         }
         assert_eq!(bank.band(200, 4000).unwrap().sections.len(), 4);
         assert_eq!(bank.low(2000).unwrap().sections.len(), 2);
-        assert!(bank.band(123, 456).is_err(), "pita tak dikenal → error jelas");
+        assert!(
+            bank.band(123, 456).is_err(),
+            "pita tak dikenal → error jelas"
+        );
     }
 
     #[test]

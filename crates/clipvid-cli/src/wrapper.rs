@@ -25,7 +25,6 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 use std::time::Instant;
 
-
 use clipvid_gates::report::py_round;
 use clipvid_gates::runner as native_runner;
 use clipvid_gates::spec::GatesSpec;
@@ -1077,6 +1076,4 @@ mod tests {
             "flag asing harus ditolak: {err}"
         );
     }
-
-
 }

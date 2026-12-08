@@ -32,7 +32,9 @@ pub fn run_capture(cmd: &[&str]) -> Result<(String, String, bool), String> {
 /// di stage 1 baru infrastruktur + uji bentuknya.
 pub fn decode_audio(path: &str) -> Result<Vec<f32>, String> {
     let out = Command::new("ffmpeg")
-        .args(["-v", "error", "-i", path, "-ac", "1", "-ar", "48000", "-f", "f32le", "-"])
+        .args([
+            "-v", "error", "-i", path, "-ac", "1", "-ar", "48000", "-f", "f32le", "-",
+        ])
         .output()
         .map_err(|e| format!("gagal menjalankan ffmpeg decode_audio: {e}"))?;
     if !out.status.success() {
@@ -110,10 +112,7 @@ pub fn extract_frames(
     sorted.dedup();
     let mut outs = BTreeMap::new();
     for (i, f) in sorted.iter().enumerate() {
-        outs.insert(
-            *f,
-            outdir.join(format!("{prefix}_{:04}.png", i + 1)),
-        );
+        outs.insert(*f, outdir.join(format!("{prefix}_{:04}.png", i + 1)));
     }
     if sorted.is_empty() {
         return Ok(outs);
@@ -191,14 +190,9 @@ pub fn blackdetect(path: &str) -> Result<Vec<(f64, f64, f64)>, String> {
             parts.get("black_start"),
             parts.get("black_end"),
             parts.get("black_duration"),
-        ) {
-            if let (Ok(s), Ok(e), Ok(d)) = (
-                s.parse::<f64>(),
-                e.parse::<f64>(),
-                d.parse::<f64>(),
-            ) {
-                segs.push((s, e, d));
-            }
+        ) && let (Ok(s), Ok(e), Ok(d)) = (s.parse::<f64>(), e.parse::<f64>(), d.parse::<f64>())
+        {
+            segs.push((s, e, d));
         }
     }
     Ok(segs)
@@ -226,24 +220,21 @@ pub fn ebur128(path: &str) -> Option<serde_json::Value> {
     let mut vals = serde_json::Map::new();
     for line in out.lines() {
         let line = line.trim();
-        if line.starts_with("I:") {
-            if let Some(tok) = line.split_whitespace().nth(1) {
-                if let Ok(v) = tok.parse::<f64>() {
-                    vals.insert("integrated".to_string(), serde_json::json!(v));
-                }
-            }
-        } else if line.starts_with("True Peak:") || line.starts_with("Peak:") {
-            if let Some(tok) = line.split_whitespace().nth(1) {
-                if let Ok(v) = tok.parse::<f64>() {
-                    vals.insert("true_peak".to_string(), serde_json::json!(v));
-                }
-            }
-        } else if line.starts_with("LRA:") {
-            if let Some(tok) = line.split_whitespace().nth(1) {
-                if let Ok(v) = tok.parse::<f64>() {
-                    vals.insert("lra".to_string(), serde_json::json!(v));
-                }
-            }
+        if line.starts_with("I:")
+            && let Some(tok) = line.split_whitespace().nth(1)
+            && let Ok(v) = tok.parse::<f64>()
+        {
+            vals.insert("integrated".to_string(), serde_json::json!(v));
+        } else if (line.starts_with("True Peak:") || line.starts_with("Peak:"))
+            && let Some(tok) = line.split_whitespace().nth(1)
+            && let Ok(v) = tok.parse::<f64>()
+        {
+            vals.insert("true_peak".to_string(), serde_json::json!(v));
+        } else if line.starts_with("LRA:")
+            && let Some(tok) = line.split_whitespace().nth(1)
+            && let Ok(v) = tok.parse::<f64>()
+        {
+            vals.insert("lra".to_string(), serde_json::json!(v));
         }
     }
     if vals.is_empty() {
@@ -267,9 +258,7 @@ pub fn loudnorm_measure(
         "-i",
         path,
         "-af",
-        &format!(
-            "loudnorm=I={target_i}:TP={target_tp}:LRA={target_lra}:print_format=json"
-        ),
+        &format!("loudnorm=I={target_i}:TP={target_tp}:LRA={target_lra}:print_format=json"),
         "-f",
         "null",
         "-",
@@ -337,9 +326,15 @@ mod tests {
         for line in sample.lines() {
             let line = line.trim();
             if line.starts_with("I:") {
-                integrated = line.split_whitespace().nth(1).and_then(|t| t.parse::<f64>().ok());
+                integrated = line
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|t| t.parse::<f64>().ok());
             } else if line.starts_with("LRA:") {
-                lra = line.split_whitespace().nth(1).and_then(|t| t.parse::<f64>().ok());
+                lra = line
+                    .split_whitespace()
+                    .nth(1)
+                    .and_then(|t| t.parse::<f64>().ok());
             }
         }
         assert_eq!(integrated, Some(-14.3));

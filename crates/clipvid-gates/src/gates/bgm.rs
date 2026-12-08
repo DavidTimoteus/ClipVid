@@ -5,9 +5,7 @@
 //! (bgm[0].dur // 30), BUKAN hardcode — lihat audio_gates.py.
 
 use super::audio::{AudioCtx, SignalId, numpy_slice, wav_corr};
-use super::report::{
-    GateResult, check, margin_and, py_float_str, py_round, rel_ge,
-};
+use super::report::{GateResult, check, margin_and, py_float_str, py_round, rel_ge};
 use serde_json::json;
 
 fn mean_slice(x: &[f64], a: i64, b: i64) -> f64 {
@@ -142,10 +140,15 @@ pub fn gate_bgm(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         .iter()
         .filter(|c| matches!(c.get("ok"), Some(v) if !v.is_null()))
         .collect();
-    let ok = decisive.iter().all(|c| c.get("ok").and_then(|v| v.as_bool()).unwrap_or(false));
+    let ok = decisive
+        .iter()
+        .all(|c| c.get("ok").and_then(|v| v.as_bool()).unwrap_or(false));
     // Margin (audit §7.2): min atas dua cek penentu — ducking diff
     // (ratio > 1,0) dan ducking dinamis (ratio > target).
-    let margin = margin_and(rel_ge(diff_ratio, 1.0), rel_ge(dyn_ratio, duck.min_dynamic_ratio));
+    let margin = margin_and(
+        rel_ge(diff_ratio, 1.0),
+        rel_ge(dyn_ratio, duck.min_dynamic_ratio),
+    );
     Ok(GateResult::new(
         "G2",
         "BGM presence + ducking",

@@ -19,9 +19,7 @@
 //! > 0,005 dari Python, itu sinyal investigasi, bukan toleransi.
 
 use super::audio::{AudioCtx, SignalId, numpy_slice, pearson, wav_corr};
-use super::report::{
-    GateResult, margin_and, margin_or, py_round, rel_ge,
-};
+use super::report::{GateResult, margin_and, margin_or, py_round, rel_ge};
 use serde_json::json;
 
 /// Median ala `np.median` (rata-rata dua tengah bila n genap).
@@ -144,15 +142,13 @@ pub fn gate_sfx(ctx: &mut AudioCtx) -> Result<GateResult, String> {
         let de_full = ctx.env(&SignalId::Diff, lo, hi)?;
         let de = slice_np(&de_full, start, start + dur);
         // Python: be = env(diff)[max(0, start-240): max(1, start-30)].
-        let be = slice_np(
-            &de_full,
-            (start - 240).max(0),
-            (start - 30).max(1),
-        );
+        let be = slice_np(&de_full, (start - 240).max(0), (start - 30).max(1));
         if de.is_empty() {
             return Err(format!(
                 "SFX {}: env(diff)[{}:{}] kosong (Python: np.max([]) error)",
-                sfx.name, start, start + dur
+                sfx.name,
+                start,
+                start + dur
             ));
         }
         let cd = corr_or_nan(te, de)?;

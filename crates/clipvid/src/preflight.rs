@@ -359,7 +359,10 @@ mod tests {
         let d = media_duration_secs(&path);
         assert!(d.is_some(), "ffprobe harus bisa mengukur durasi {path:?}");
         let d = d.unwrap();
-        assert!((3.5..4.5).contains(&d), "durasi outro harus ~4 dtk, dapat {d}");
+        assert!(
+            (3.5..4.5).contains(&d),
+            "durasi outro harus ~4 dtk, dapat {d}"
+        );
         assert!(
             check_ram_preflight_render(&path, 240, 2, Some(d)).is_ok(),
             "preflight harus lolos untuk VOD 4 dtk"

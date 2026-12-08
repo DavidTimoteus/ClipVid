@@ -26,8 +26,7 @@ fn write_schema<T: JsonSchema>(file: &str, title: &str) {
     let dir = root.join("schemas");
     std::fs::create_dir_all(&dir).expect("buat dir schemas");
     let schema = schemars::schema_for!(T);
-    let mut v: Value =
-        serde_json::to_value(&schema).expect("schema harus bisa di-JSON-kan");
+    let mut v: Value = serde_json::to_value(&schema).expect("schema harus bisa di-JSON-kan");
     let obj = v.as_object_mut().expect("schema root harus object");
     obj.insert(
         "$id".to_string(),
@@ -38,8 +37,7 @@ fn write_schema<T: JsonSchema>(file: &str, title: &str) {
     obj.insert("title".to_string(), Value::String(title.to_string()));
     let text = serde_json::to_string_pretty(&v).expect("pretty-print schema");
     std::fs::write(dir.join(file), format!("{text}\n")).expect("tulis schema");
-    let back: Value =
-        serde_json::from_str(&text).expect("schema yang ditulis harus valid JSON");
+    let back: Value = serde_json::from_str(&text).expect("schema yang ditulis harus valid JSON");
     assert!(
         back.get("$schema").is_some_and(|s| s.as_str().is_some()),
         "{file}: kehilangan $schema"

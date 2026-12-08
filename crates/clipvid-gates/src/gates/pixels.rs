@@ -25,8 +25,8 @@ pub fn luma601_pixel(r: u8, g: u8, b: u8) -> u8 {
 
 /// Muat PNG sebagai RGB8. Gagal bila file bukan PNG / rusak.
 pub fn load_rgb(path: &Path) -> Result<RgbImage, String> {
-    let img = image::open(path)
-        .map_err(|e| format!("gagal membuka PNG {}: {e}", path.display()))?;
+    let img =
+        image::open(path).map_err(|e| format!("gagal membuka PNG {}: {e}", path.display()))?;
     Ok(img.to_rgb8())
 }
 
@@ -56,16 +56,19 @@ pub fn frame_luma(img: &RgbImage, crop: Option<[i64; 4]>) -> f64 {
             n += 1.0;
         }
     }
-    if n == 0.0 {
-        0.0
-    } else {
-        sum / n
-    }
+    if n == 0.0 { 0.0 } else { sum / n }
 }
 
 /// Fraksi piksel di kotak [y0,y1) x [x0,x1) yang memenuhi predikat RGB.
 /// Mirror pola `((box[...,0] > ..) & (..)).mean()` di video_gates.py.
-pub fn frac_where(img: &RgbImage, y0: i64, y1: i64, x0: i64, x1: i64, pred: impl Fn(u8, u8, u8) -> bool) -> f64 {
+pub fn frac_where(
+    img: &RgbImage,
+    y0: i64,
+    y1: i64,
+    x0: i64,
+    x1: i64,
+    pred: impl Fn(u8, u8, u8) -> bool,
+) -> f64 {
     let (w, h) = (img.width() as i64, img.height() as i64);
     let (y0, y1, x0, x1) = (
         y0.clamp(0, h),
@@ -84,11 +87,7 @@ pub fn frac_where(img: &RgbImage, y0: i64, y1: i64, x0: i64, x1: i64, pred: impl
             n += 1.0;
         }
     }
-    if n == 0.0 {
-        0.0
-    } else {
-        hit / n
-    }
+    if n == 0.0 { 0.0 } else { hit / n }
 }
 
 /// Mean luma di dalam mask lingkaran (xx-cx)^2 + (yy-cy)^2 < r^2.
@@ -110,11 +109,7 @@ pub fn circle_luma(img: &RgbImage, cx: i64, cy: i64, radius: i64) -> f64 {
             }
         }
     }
-    if n == 0.0 {
-        0.0
-    } else {
-        sum / n
-    }
+    if n == 0.0 { 0.0 } else { sum / n }
 }
 
 /// Contact sheet G9: 4 kolom x 3 baris, thumbnail 270x480, background
@@ -125,10 +120,7 @@ pub fn circle_luma(img: &RgbImage, cx: i64, cy: i64, radius: i64) -> f64 {
 /// `image` (CatmullRom + zune-jpeg). Yang di-parity-kan hanya angka probe
 /// luma + verdict + daftar frame. Resize di sini CatmullRom (pendekatan
 /// bicubic yang tersedia di crate `image`).
-pub fn contact_sheet(
-    thumbs: &[RgbImage],
-    out_path: &Path,
-) -> Result<(), String> {
+pub fn contact_sheet(thumbs: &[RgbImage], out_path: &Path) -> Result<(), String> {
     let cols: u32 = 4;
     let rows: u32 = 3;
     let (tw, th) = (270u32, 480u32);
@@ -295,7 +287,12 @@ pub fn probe_luma_diff(fr: &image::GrayImage, sr: &image::GrayImage) -> (f64, f6
 
 /// Crop citra L [y0,y1) x [x0,x1) — mirror slice numpy `im[y0:y1, x0:x1]`.
 pub fn crop_gray(img: &image::GrayImage, crop: [i64; 4]) -> image::GrayImage {
-    let (y0, y1, x0, x1) = (crop[0] as u32, crop[1] as u32, crop[2] as u32, crop[3] as u32);
+    let (y0, y1, x0, x1) = (
+        crop[0] as u32,
+        crop[1] as u32,
+        crop[2] as u32,
+        crop[3] as u32,
+    );
     image::imageops::crop_imm(img, x0, y0, x1 - x0, y1 - y0).to_image()
 }
 

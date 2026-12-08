@@ -24,11 +24,7 @@ fn run_capture(cmd: &str, args: &[&str], dir: &Path) -> Option<String> {
         return None;
     }
     let s = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    if s.is_empty() {
-        None
-    } else {
-        Some(s)
-    }
+    if s.is_empty() { None } else { Some(s) }
 }
 
 /// Rev fframes dari Cargo.lock: cari blok `[[package]]` dengan
@@ -67,7 +63,10 @@ fn main() {
     let root = std::fs::canonicalize(&root).unwrap_or(root);
 
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed={}", root.join("Cargo.lock").display());
+    println!(
+        "cargo:rerun-if-changed={}",
+        root.join("Cargo.lock").display()
+    );
 
     let git_rev =
         run_capture("git", &["rev-parse", "HEAD"], &root).unwrap_or_else(|| "unknown".into());

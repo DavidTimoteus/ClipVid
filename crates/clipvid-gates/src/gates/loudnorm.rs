@@ -25,7 +25,9 @@
 //! lihat `loudness.rs` untuk pengecualian Bugatti).
 
 use super::loudness;
-use super::report::{GateResult, check, margin_and, py_float_str, py_fmt2, py_round, rel_band, rel_le};
+use super::report::{
+    GateResult, check, margin_and, py_float_str, py_fmt2, py_round, rel_band, rel_le,
+};
 use super::spec::GatesSpec;
 use serde_json::json;
 

@@ -8,7 +8,7 @@
 
 pub mod gates;
 
-pub use gates::{FrameCache, NATIVE_GATES, is_native};
 pub use gates::report;
 pub use gates::runner;
 pub use gates::spec;
+pub use gates::{FrameCache, NATIVE_GATES, is_native};

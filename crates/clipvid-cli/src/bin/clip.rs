@@ -53,7 +53,10 @@ fn main() -> ExitCode {
     let is_chunk_mode = args.get(1).map(|s| s.as_str()) == Some("chunk-render")
         || args.iter().any(|a| {
             a == clipvid_cli::chunk_render::CHUNK_FRAMES_FLAG
-                || a.starts_with(&format!("{}=", clipvid_cli::chunk_render::CHUNK_FRAMES_FLAG))
+                || a.starts_with(&format!(
+                    "{}=",
+                    clipvid_cli::chunk_render::CHUNK_FRAMES_FLAG
+                ))
         });
     if is_chunk_mode {
         let (code, crep) = clipvid_cli::chunk_render::run_chunk_render(&args[1..]);

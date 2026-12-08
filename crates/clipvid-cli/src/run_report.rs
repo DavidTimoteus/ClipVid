@@ -457,10 +457,7 @@ fn write_run_report_inner(
     );
     // Stage timing: diisi dari pengukuran nyata modul pemanggil (chunk-render,
     // gates) bila tersedia; null jika engine belum mengekspos sub-tahap.
-    report.insert(
-        "stage_seconds".into(),
-        stage_seconds.unwrap_or(Value::Null),
-    );
+    report.insert("stage_seconds".into(), stage_seconds.unwrap_or(Value::Null));
     report.insert(
         "peak_rss_mb".into(),
         peak_rss_mb().map(Value::from).unwrap_or(Value::Null),
