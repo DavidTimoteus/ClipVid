@@ -246,8 +246,7 @@ pub fn plan_chunks(spec: &ClipSpec, max_chunk_frames: usize) -> Result<Vec<Chunk
         let mut chosen = safe_boundaries
             .iter()
             .copied()
-            .filter(|&b| b > start && b <= hard_end)
-            .next_back()
+            .rfind(|&b| b > start && b <= hard_end)
             .unwrap_or(hard_end);
 
         // Bila memotong di tengah jendela dissolve [ds, de), geser ke sebelum
@@ -468,7 +467,7 @@ fn run_chunk_render_inner(a: &ChunkRenderArgs, report: &mut ChunkRunReport) -> R
         ChunkManifest {
             spec_sha256: spec_sha.clone(),
             total_frames: spec.total_frames,
-            fps: spec.fps,
+            fps: spec.fps as usize,
             max_chunk_frames: a.chunk_frames,
             chunks: states,
         }

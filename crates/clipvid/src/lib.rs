@@ -435,7 +435,7 @@ pub fn run_cli() -> std::process::ExitCode {
     if is_render {
         let vod_path = media_dir.join(&spec.vod);
         let render_frames =
-            preflight::estimate_range_frames(range_arg, spec.total_frames, spec.fps);
+            preflight::estimate_range_frames(range_arg, spec.total_frames, spec.fps as usize);
         let window_span = window.as_ref().map(|_| window_span_secs);
         if let Err(e) = preflight::check_ram_preflight_render(
             &vod_path,
