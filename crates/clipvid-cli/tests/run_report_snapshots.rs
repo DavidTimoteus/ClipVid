@@ -56,13 +56,12 @@ fn normalize(report: Value) -> Value {
             let base = basename(path);
             output.insert("path".into(), Value::String(base));
         }
-        if let Some(Value::Object(ffprobe)) = output.get_mut("ffprobe") {
-            if let Some(Value::Object(format)) = ffprobe.get_mut("format") {
-                if let Some(Value::String(filename)) = format.get("filename") {
-                    let base = basename(filename);
-                    format.insert("filename".into(), Value::String(base));
-                }
-            }
+        if let Some(Value::Object(ffprobe)) = output.get_mut("ffprobe")
+            && let Some(Value::Object(format)) = ffprobe.get_mut("format")
+            && let Some(Value::String(filename)) = format.get("filename")
+        {
+            let base = basename(filename);
+            format.insert("filename".into(), Value::String(base));
         }
     }
     r
